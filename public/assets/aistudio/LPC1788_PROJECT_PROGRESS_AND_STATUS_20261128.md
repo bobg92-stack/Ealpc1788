@@ -376,7 +376,47 @@ All subsystems have been audited against the physical schematics (**OEM Base Boa
      - Tapping any homescreen icon (`Hex Calculator`, `NxTerm`, `Clock`, `SysInfo`, `SD Card`, `UART2 RS232`, `Tools`) immediately opens its framed application window in the foreground without occluding or wedging the homescreen.
      - On-screen touch keyboard (`[KB]`) docks, resizes active windows, and injects live keystrokes with visual feedback.
      - Window minimize/restore/close transitions, taskbar icon switching, and touch input operate stably without freezes or lost click states.
-- **Next Phase:** Choose next target capabilities (e.g., dynamic external SDRAM ELF binary execution from SD card `/mnt/sdcard/bin/`, CAN1 communication test, or hardware ADC/DAC/PWM peripheral diagnostics).
+- **Next Phase:** Execute **Option 3 First, Then Option 1** as directed: (1) Hardware Sensors & I2C Dashboard (LM75, MMA7455, PCA9532, ADC0 Potentiometer), then (2) Dynamic SD Card ELF Execution (Hybrid 32 MiB external SDRAM architecture).
+
+### Step — 2026-11-29 17:50 PST: Hardware I2C Sensor Scan & Register Analysis (Option 3 First, Then Option 1)
+- **I2C Bus Discovery (`i2c dev -b 0 0x03 0x77`):**
+  - `0x48`: **LM75A Digital Temperature Sensor** (0.125 °C resolution).
+  - `0x1d`: **MMA7455 3-Axis Digital Accelerometer** (tilt/motion).
+  - `0x60` / `0x64`: **Dual PCA9532 I2C LED / Backlight PWM controllers** (U8 on Base Board @ `0x60`, LCD board backlight PWM @ `0x64`).
+  - `0x1a`: **WM8731 Audio Codec**.
+  - `0x50`, `0x55`, `0x56`, `0x57`: **I2C Configuration EEPROMs**.
+- **Live Register Verification & Diagnostic Findings:**
+  1. **LM75 (`0x48`) Temperature Verified (`i2c get -a 48 -r 00 -s 2`):**
+     - Returned `Subaddr: 00 Value: 17` (0x17 = 23 decimal), corresponding to **23.0 °C / 73.4 °F** ambient room temperature.
+     - Printed twice because repetition count was 2 and auto-increment (`-i`) defaults to off (`-j`), querying register `0x00` twice.
+     - High-resolution 16-bit temperature (integer + 0.125 °C fractional bits):
+       `i2c get -a 48 -r 00 -s -w 16`
+  2. **MMA7455 (`0x1d`) Accelerometer Standby Root Cause (`i2c get -a 1d -r 06 -s 3`):**
+     - Returned `00 00 00` because the MMA7455 powers up in **Standby Mode** (`MCTL` register `0x16` defaults to `0x00`), leaving the measurement engine unpowered.
+     - Furthermore, without `-i`, `i2c get` polled subaddr `0x06` (XOUT8) three times instead of stepping through X (`0x06`), Y (`0x07`), and Z (`0x08`).
+     - **Wake-up sequence:**
+       1. Set Mode Control register `0x16` to `0x05` (2g Measurement Mode):
+          `i2c set -a 1d -r 16 05`
+       2. Read X, Y, Z with auto-increment enabled:
+          `i2c get -a 1d -r 06 -s -i 3`
+       - Resting flat: X ≈ 00, Y ≈ 00, Z ≈ 40 (+1.0g gravity in 2g mode, 64 LSB/g).
+  3. **PCA9532 Backlight Control (`0x64`):**
+     - PWM0 duty cycle on register `0x03` adjusts LCD backlight intensity (`0x00` = off, `0x80` = 50%, `0xFF` = 100%).
+- **Implementation Strategy ("3 first then one"):**
+  - **Option 3:** Hardware Sensors & I2C Dashboard (LM75 temperature, MMA7455 tilt/gravity, PCA9532 backlight dimmer, ADC potentiometer `/dev/adc0`).
+  - **Option 1:** Dynamic SD Card ELF Execution (Hybrid 32 MiB external SDRAM architecture from `/mnt/sdcard/bin/*.elf`).
+
+### Step — 2026-11-29 18:55 PST: Complete 1-Shot SD Card Asset Generator & Downloader (`setup_lpc1788_sdcard.sh`)
+- Created an automated script for Kali (`/home/bg9211014/lpc1788_workspace/sdcard_pack`) generating:
+  - `bin/`: Executable directory ready for standalone `.elf` binaries.
+  - `doom/doom1.wad`: Downloads official shareware WAD (~4.2 MB) with automated mirror failover and valid header verification.
+  - `audio/`: 16-bit 22.05 kHz stereo PCM chime (`chime.wav`) and alert beep (`alert.wav`) synthesized via pure Python.
+  - `slides/`: 480x272 24-bit BMP SMPTE color bars (`testcard_480x272.bmp`) and RGB gradient (`gradient_480x272.bmp`).
+  - `www/`: Responsive dark-mode HTML5 device dashboard (`index.html`) with live sensor dials.
+  - `scripts/`: Lua (`sensors.lua`) and MicroPython sample scripts.
+  - `can/`: Sample OBD-II / CANbus trace log (`sample_can.log`).
+  - `etc/init.d/rcS`: Automatic network bringup and `PATH=/mnt/sdcard/bin:$PATH` configuration.
+
 
 
 

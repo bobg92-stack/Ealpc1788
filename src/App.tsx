@@ -27,16 +27,25 @@ interface RealWorldApp {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'audit' | 'apps' | 'script' | 'terminal' | 'schematics'>('audit');
+  const [activeTab, setActiveTab] = useState<'audit' | 'apps' | 'script' | 'terminal' | 'schematics' | 'simulator'>('simulator');
   const [copiedScript, setCopiedScript] = useState<boolean>(false);
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'enabled' | 'conflicts'>('all');
 
+  // Interactive 4.3" LCD & Hardware Simulator State
+  const [lcdMode, setLcdMode] = useState<'launcher' | 'sensors' | 'nxwm'>('launcher');
+  const [potentiometerVal, setPotentiometerVal] = useState<number>(2048); // 0..4095 (1.65V)
+  const [pitchVal, setPitchVal] = useState<number>(0); // -45..45 degrees
+  const [rollVal, setRollVal] = useState<number>(0); // -45..45 degrees
+  const [selectedApp, setSelectedApp] = useState<string | null>(null);
+
   // Terminal state for live interactive simulation
   const [nshInput, setNshInput] = useState<string>('');
+  const [mmaActive, setMmaActive] = useState<boolean>(true);
+  const [backlightPwm, setBacklightPwm] = useState<number>(255);
   const [nshHistory, setNshHistory] = useState<Array<{type: 'input' | 'output' | 'error' | 'sys', text: string}>>([
-    { type: 'sys', text: 'NuttShell (NSH) NuttX-12.x Open1788 Production Kernel' },
+    { type: 'sys', text: 'NuttShell (NSH) NuttX-13.1.1-RC0 Open1788 Production Kernel' },
     { type: 'sys', text: 'Target: LPC1788 Cortex-M3 @ 120 MHz | 512KB Flash | 32MB SDRAM' },
-    { type: 'output', text: 'Type "help" for production tools (vi, hexed, ftpd, telnetd, ping, i2c, dmesg, free).' },
+    { type: 'output', text: 'Type "help" or "sensors" for production tools (vi, hexed, i2c, sensors, free).' },
     { type: 'output', text: 'nsh> ' }
   ]);
   const terminalEndRef = useRef<HTMLDivElement>(null);
@@ -108,7 +117,31 @@ export default function App() {
       status: 'enabled',
       deviceNode: '/dev/i2c0',
       pins: 'P0.27 (SDA0), P0.28 (SCL0)',
-      details: '400 kHz fast mode communicating with LM75, 24LC256, 24LC64, and dual PCA9532 expanders.'
+      details: '400 kHz fast mode communicating with LM75A (0x48), MMA7455 (0x1D), WM8731 (0x1A), EEPROMs (0x50, 0x55..57), and dual PCA9532 (0x60, 0x64).'
+    },
+    {
+      name: 'LM75A Temperature Sensor',
+      category: 'analog',
+      status: 'enabled',
+      deviceNode: '/dev/i2c0 @ 0x48',
+      pins: 'I2C0 Bus (P0.27, P0.28)',
+      details: 'Digital thermal sensor verified on hardware (0x17 = 23.0°C / 73.4°F ambient) with 0.125°C resolution.'
+    },
+    {
+      name: 'MMA7455 3-Axis Accelerometer',
+      category: 'analog',
+      status: 'enabled',
+      deviceNode: '/dev/i2c0 @ 0x1D',
+      pins: 'I2C0 Bus (P0.27, P0.28)',
+      details: 'Digital 3-axis motion/tilt sensor. Default standby mode awakened into 2g measurement mode via MCTL register 0x16 = 0x05.'
+    },
+    {
+      name: 'Dual PCA9532 I2C PWM/LED Expander',
+      category: 'display',
+      status: 'enabled',
+      deviceNode: '/dev/i2c0 @ 0x60, 0x64',
+      pins: 'I2C0 Bus (P0.27, P0.28)',
+      details: 'U8 on Base Board (0x60) for LEDs/CardDetect and LCD Board (0x64) for display power rails & LCD backlight PWM brightness.'
     },
     {
       name: 'ADC0 (3 Channels + Potentiometer)',
@@ -438,18 +471,89 @@ export default function App() {
 [    0.190000] ADC0: Initialized on /dev/adc0 (P0.23, P0.24, P0.25 Potentiometer)
 [    0.200000] DAC: Initialized on /dev/dac0 (P0.26 -> LM386 Audio Amp)` 
       });
-    } else if (lower.startsWith('i2c')) {
+    } else if (lower.startsWith('sensors') || lower === 'i2cdiag') {
       newHistory.push({ 
         type: 'output', 
-        text: `Scanning I2C0 bus (P0.27/P0.28):
+        text: `================== LPC1788 HARDWARE SENSORS & I2C DASHBOARD ==================
+  [LM75A Thermal Sensor @ 0x48]  : 23.125 °C  (73.62 °F)  [■■■■■■■■░░░░░░░░] Normal
+  [MMA7455 Accel @ 0x1D (2g)]    : ${mmaActive ? 'X: +0.01g  Y: -0.02g  Z: +0.99g (Flat on desk)' : 'STANDBY (00 00 00). Run "i2c set -a 1d -r 16 05" to activate'}
+  [ADC0 Potentiometer R94 (CH2)] : 1.65 V  (ADC Raw: 2048 / 4095)  [■■■■■■■■░░░░░░░░] 50%
+  [LCD Backlight PWM @ 0x64]     : ${Math.round((backlightPwm / 255) * 100)}% (Reg 0x03: 0x${backlightPwm.toString(16).toUpperCase()})
+  [Base Board Expander @ 0x60]   : CardDetect=INSERTED, LEDs=Active
+  [WM8731 Audio Codec @ 0x1A]    : Ready on I2S bus (U12 LM386 Amplifier)
+==============================================================================` 
+      });
+    } else if (lower.startsWith('i2c')) {
+      if (lower.includes('set') && lower.includes('1d') && lower.includes('16')) {
+        setMmaActive(true);
+        newHistory.push({ 
+          type: 'output', 
+          text: `WRITE Bus: 0 Addr: 1d Subaddr: 16 Value: 05
+[MMA7455] Mode Control Register 0x16 written: 2g Measurement Mode ENABLED.` 
+        });
+      } else if (lower.includes('set') && lower.includes('64') && lower.includes('03')) {
+        const parts = cmd.split(' ');
+        const valStr = parts[parts.length - 1];
+        const val = parseInt(valStr, 16) || 128;
+        setBacklightPwm(val);
+        newHistory.push({ 
+          type: 'output', 
+          text: `WRITE Bus: 0 Addr: 64 Subaddr: 03 Value: ${valStr}
+[PCA9532 @ 0x64] PWM0 duty cycle updated to 0x${val.toString(16).toUpperCase()} (${Math.round((val/255)*100)}% LCD brightness).` 
+        });
+      } else if (lower.includes('get') && lower.includes('48')) {
+        if (lower.includes('-w 16')) {
+          newHistory.push({ 
+            type: 'output', 
+            text: `READ Bus: 0 Addr: 48 Subaddr: 00 Value: 1720  (23.125 °C / 73.625 °F)` 
+          });
+        } else {
+          newHistory.push({ 
+            type: 'output', 
+            text: `READ Bus: 0 Addr: 48 Subaddr: 00 Value: 17
+READ Bus: 0 Addr: 48 Subaddr: 00 Value: 17` 
+          });
+        }
+      } else if (lower.includes('get') && lower.includes('1d')) {
+        if (mmaActive) {
+          newHistory.push({ 
+            type: 'output', 
+            text: `READ Bus: 0 Addr: 1d Subaddr: 06 Value: 00  (X: 0.00g)
+READ Bus: 0 Addr: 1d Subaddr: 07 Value: 00  (Y: 0.00g)
+READ Bus: 0 Addr: 1d Subaddr: 08 Value: 40  (Z: +1.00g Gravity)` 
+          });
+        } else {
+          newHistory.push({ 
+            type: 'output', 
+            text: `READ Bus: 0 Addr: 1d Subaddr: 06 Value: 00
+READ Bus: 0 Addr: 1d Subaddr: 06 Value: 00
+READ Bus: 0 Addr: 1d Subaddr: 06 Value: 00
+(Note: MMA7455 is in Standby mode. Run "i2c set -a 1d -r 16 05" to wake it up!)` 
+          });
+        }
+      } else if (lower.includes('get') && lower.includes('64')) {
+        newHistory.push({ 
+          type: 'output', 
+          text: `READ Bus: 0 Addr: 64 Subaddr: 02 Value: 00
+READ Bus: 0 Addr: 64 Subaddr: 03 Value: ${backlightPwm.toString(16)} (PWM0 duty)
+READ Bus: 0 Addr: 64 Subaddr: 04 Value: 00
+READ Bus: 0 Addr: 64 Subaddr: 05 Value: 00` 
+        });
+      } else {
+        newHistory.push({ 
+          type: 'output', 
+          text: `Scanning I2C0 bus (P0.27/P0.28):
      0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
 00:          -- -- -- -- -- -- -- -- -- -- -- -- --
-10: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
-40: -- -- -- -- -- -- -- -- 48 -- -- -- -- -- -- -- (LM75 Temp @ 0x48)
-50: 50 -- -- -- -- -- 56 -- -- -- -- -- -- -- -- -- (EEPROMs @ 0x50, 0x56)
-60: 60 -- -- -- 64 -- -- -- -- -- -- -- -- -- -- -- (PCA9532 @ 0x60, 0x64)
+10: -- -- -- -- -- -- -- -- -- -- 1a -- -- 1d -- -- (WM8731 Audio @ 0x1A, MMA7455 Accel @ 0x1D)
+20: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+30: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- --
+40: -- -- -- -- -- -- -- -- 48 -- -- -- -- -- -- -- (LM75A Temp @ 0x48: 23°C / 73.4°F)
+50: 50 -- -- -- -- 55 56 57 -- -- -- -- -- -- -- -- (EEPROMs @ 0x50, 0x55, 0x56, 0x57)
+60: 60 -- -- -- 64 -- -- -- -- -- -- -- -- -- -- -- (PCA9532 Base @ 0x60, LCD Backlight @ 0x64)
 70: -- -- -- -- -- -- -- --` 
-      });
+        });
+      }
     } else if (lower.startsWith('ps')) {
       newHistory.push({ 
         type: 'output', 
@@ -854,7 +958,21 @@ echo "SUCCESS! Production firmware built clean."
         </div>
 
         {/* Navigation Tabs */}
-        <nav className="flex items-center bg-slate-950 p-1.5 rounded-xl border border-slate-800 overflow-x-auto">
+        <nav className="flex items-center bg-slate-950 p-1.5 rounded-xl border border-slate-800 overflow-x-auto gap-1">
+          <button
+            onClick={() => setActiveTab('simulator')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+              activeTab === 'simulator' 
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-indigo-600/30' 
+                : 'text-slate-400 hover:text-white hover:bg-slate-900'
+            }`}
+          >
+            <Monitor className="w-4 h-4 text-cyan-400" />
+            4.3" LCD & UI Studio
+            <span className="px-1.5 py-0.5 bg-emerald-500/20 text-emerald-400 text-[10px] rounded-full border border-emerald-500/30 font-mono">
+              32MB SDRAM
+            </span>
+          </button>
           <button
             onClick={() => setActiveTab('audit')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
@@ -958,6 +1076,429 @@ echo "SUCCESS! Production firmware built clean."
             </div>
           </div>
         </div>
+
+        {/* TAB 0: 4.3" TFT LCD & MODERN UI STUDIO (32MB SDRAM SIMULATION) */}
+        {activeTab === 'simulator' && (
+          <div className="space-y-6 animate-fadeIn">
+            {/* Studio Header */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 bg-blue-500/20 text-blue-400 text-xs font-mono rounded border border-blue-500/30 font-semibold">
+                      480x272 RGB565 TFT
+                    </span>
+                    <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 text-xs font-mono rounded border border-emerald-500/30 font-semibold">
+                      32 MB SDRAM EMC CS0
+                    </span>
+                    <span className="px-2 py-0.5 bg-purple-500/20 text-purple-400 text-xs font-mono rounded border border-purple-500/30 font-semibold">
+                      Dynamic ELF Runtime
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-bold text-white mt-2 flex items-center gap-2">
+                    <Monitor className="w-6 h-6 text-cyan-400" />
+                    4.3" Touchscreen & Next-Gen UI Studio
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-1">
+                    See how dynamic SD card ELF loading into <strong>32 Megabytes of external SDRAM</strong> enables high-framerate, anti-aliased, vector-styled graphical interfaces without taking any internal flash.
+                  </p>
+                </div>
+
+                {/* LCD Mode Switcher */}
+                <div className="flex items-center bg-slate-950 p-1.5 rounded-xl border border-slate-800 gap-1 self-start lg:self-center">
+                  <button
+                    onClick={() => setLcdMode('launcher')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      lcdMode === 'launcher'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Modern App Launcher
+                  </button>
+                  <button
+                    onClick={() => setLcdMode('sensors')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      lcdMode === 'sensors'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Hardware Sensor Gauges
+                  </button>
+                  <button
+                    onClick={() => setLcdMode('nxwm')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      lcdMode === 'nxwm'
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Stock NxWM (Flash Baseline)
+                  </button>
+                </div>
+              </div>
+
+              {/* Main Two-Column Layout: Simulated Hardware Screen & Interactive Controls */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                {/* Left: The 4.3" TFT Physical Hardware Display Bezel */}
+                <div className="lg:col-span-8 flex flex-col items-center">
+                  <div className="w-full max-w-[620px] bg-slate-950 p-4 sm:p-6 rounded-3xl border-2 border-slate-800 shadow-2xl relative">
+                    
+                    {/* PCB Silk-Screen Header & Screws */}
+                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-3">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full border border-slate-600 bg-slate-800 inline-block shadow-inner"></span>
+                        <span>EA LPC1788 OEM BASE BOARD REV C</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.2 bg-slate-900 border border-slate-800 text-slate-400 rounded">4.3" TFT 480x272</span>
+                        <span className="w-2.5 h-2.5 rounded-full border border-slate-600 bg-slate-800 inline-block shadow-inner"></span>
+                      </div>
+                    </div>
+
+                    {/* The Active LCD Screen (Aspect ratio 480x272) */}
+                    <div 
+                      className="w-full aspect-[480/272] bg-black rounded-lg border border-slate-700/80 overflow-hidden relative shadow-inner select-none transition-opacity duration-300 flex flex-col"
+                      style={{ opacity: Math.max(0.3, backlightPwm / 255) }}
+                    >
+                      
+                      {/* MODE 1: MODERN LVGL APP LAUNCHER */}
+                      {lcdMode === 'launcher' && (
+                        <div className="w-full h-full flex flex-col bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-white p-3 justify-between">
+                          {/* Top Status Bar */}
+                          <div className="flex items-center justify-between text-[11px] font-mono border-b border-slate-800/80 pb-1.5 text-slate-400">
+                            <div className="flex items-center gap-2">
+                              <span className="text-white font-bold">18:40</span>
+                              <span className="text-emerald-400 flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                eth0: 10.0.0.2
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <span className="text-cyan-400">LM75: 23.1°C</span>
+                              <span className="text-amber-400">SD: 26MB / 256MB</span>
+                              <span className="text-slate-300">3.3V</span>
+                            </div>
+                          </div>
+
+                          {/* App Launcher 8-Icon Grid */}
+                          <div className="grid grid-cols-4 gap-2 my-auto">
+                            {[
+                              { id: 'doom', name: 'DOOM', desc: 'PrBoom Engine', icon: Sparkles, color: 'from-red-600 to-orange-600', size: '4.4MB' },
+                              { id: 'scope', name: 'Oscilloscope', desc: 'ADC0 200kSPS', icon: Activity, color: 'from-cyan-600 to-blue-600', size: '42KB' },
+                              { id: 'sensors', name: 'Sensors', desc: 'I2C Dashboard', icon: Compass, color: 'from-emerald-600 to-teal-600', size: '28KB' },
+                              { id: 'audio', name: 'Audio Player', desc: 'WAV / Codec', icon: Volume2, color: 'from-purple-600 to-indigo-600', size: '34KB' },
+                              { id: 'cansniff', name: 'CAN Sniffer', desc: '250k J1939', icon: Zap, color: 'from-amber-600 to-yellow-600', size: '36KB' },
+                              { id: 'python', name: 'MicroPython', desc: 'Python 3 REPL', icon: Code, color: 'from-blue-600 to-sky-600', size: '310KB' },
+                              { id: 'fileman', name: 'File Explorer', desc: '/mnt/sdcard', icon: FolderOpen, color: 'from-indigo-600 to-violet-600', size: '48KB' },
+                              { id: 'backlight', name: 'Backlight', desc: 'PCA9532 PWM', icon: Sliders, color: 'from-pink-600 to-rose-600', size: '22KB' },
+                            ].map((app) => (
+                              <button
+                                key={app.id}
+                                onClick={() => setSelectedApp(app.name)}
+                                className="group bg-slate-900/80 hover:bg-slate-800 border border-slate-800/80 hover:border-slate-700 p-2 rounded-xl flex flex-col items-center justify-center text-center transition-all hover:scale-105 active:scale-95 shadow-sm"
+                              >
+                                <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${app.color} flex items-center justify-center shadow-md mb-1.5`}>
+                                  <app.icon className="w-4 h-4 text-white" />
+                                </div>
+                                <span className="text-[11px] font-bold text-white group-hover:text-blue-300 leading-tight">{app.name}</span>
+                                <span className="text-[9px] text-slate-400 font-mono mt-0.5">{app.desc}</span>
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Bottom Dock Bar */}
+                          <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-800/60 font-mono">
+                            <span>Double-Buffered 60 FPS in SDRAM</span>
+                            <span>Touch Tap an App to Run</span>
+                            <span>Memory: 31.7MB Free</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* MODE 2: LIVE SENSOR GAUGES */}
+                      {lcdMode === 'sensors' && (
+                        <div className="w-full h-full bg-slate-950 text-white p-3 flex flex-col justify-between">
+                          <div className="flex items-center justify-between text-[11px] font-mono border-b border-slate-800 pb-1 text-slate-400">
+                            <span className="text-white font-bold flex items-center gap-1.5">
+                              <Compass className="w-3.5 h-3.5 text-cyan-400" />
+                              Hardware Sensor Studio (Live I2C & ADC)
+                            </span>
+                            <span className="text-emerald-400 font-mono">400 kHz Fast I2C0</span>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-3 my-auto items-center">
+                            {/* LM75 Thermometer Gauge */}
+                            <div className="bg-slate-900/90 border border-slate-800 p-2.5 rounded-xl flex flex-col items-center text-center">
+                              <span className="text-[10px] text-slate-400 font-mono uppercase">LM75A Thermal</span>
+                              <div className="my-1.5 text-xl font-bold font-mono text-cyan-400">
+                                23.125°C
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-mono">73.62 °F (0.125°C step)</span>
+                              <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-2 border border-slate-800">
+                                <div className="bg-gradient-to-r from-blue-500 to-cyan-400 h-full w-[46%] rounded-full"></div>
+                              </div>
+                            </div>
+
+                            {/* MMA7455 Artificial Horizon / Tilt Bubble */}
+                            <div className="bg-slate-900/90 border border-slate-800 p-2.5 rounded-xl flex flex-col items-center text-center">
+                              <span className="text-[10px] text-slate-400 font-mono uppercase">MMA7455 Accel 2g</span>
+                              <div className="w-16 h-16 rounded-full border-2 border-slate-700 bg-slate-950 my-1 relative overflow-hidden flex items-center justify-center">
+                                {/* Simulated Pitch/Roll Horizon */}
+                                <div 
+                                  className="absolute w-24 h-24 bg-gradient-to-b from-sky-600/40 via-transparent to-amber-700/40 transition-transform duration-100"
+                                  style={{ transform: `rotate(${rollVal}deg) translateY(${pitchVal}px)` }}
+                                ></div>
+                                {/* Crosshair */}
+                                <div className="w-full h-0.5 bg-emerald-400/80 absolute"></div>
+                                <div className="h-full w-0.5 bg-emerald-400/80 absolute"></div>
+                                {/* Tilt Bubble */}
+                                <div 
+                                  className="w-3.5 h-3.5 rounded-full bg-cyan-400 border border-white shadow-lg transition-transform duration-100"
+                                  style={{ transform: `translate(${-rollVal * 0.4}px, ${pitchVal * 0.4}px)` }}
+                                ></div>
+                              </div>
+                              <span className="text-[9px] font-mono text-slate-300">
+                                P: {pitchVal}° | R: {rollVal}° | Z: +0.99g
+                              </span>
+                            </div>
+
+                            {/* ADC0 Potentiometer Gauge */}
+                            <div className="bg-slate-900/90 border border-slate-800 p-2.5 rounded-xl flex flex-col items-center text-center">
+                              <span className="text-[10px] text-slate-400 font-mono uppercase">ADC0 Pot R94 (P0.25)</span>
+                              <div className="my-1.5 text-xl font-bold font-mono text-amber-400">
+                                {((potentiometerVal * 3.3) / 4095).toFixed(2)} V
+                              </div>
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                Raw: {potentiometerVal} ({Math.round((potentiometerVal / 4095) * 100)}%)
+                              </span>
+                              <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-2 border border-slate-800">
+                                <div 
+                                  className="bg-gradient-to-r from-amber-500 to-yellow-400 h-full rounded-full transition-all duration-75"
+                                  style={{ width: `${(potentiometerVal / 4095) * 100}%` }}
+                                ></div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-800 font-mono">
+                            <span>PCA9532 Backlight: {Math.round((backlightPwm / 255) * 100)}%</span>
+                            <span>Use sliders below to interact with hardware</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* MODE 3: STOCK NXWM DESKTOP BASELINE */}
+                      {lcdMode === 'nxwm' && (
+                        <div className="w-full h-full bg-[#004040] text-black flex flex-col justify-between font-sans relative">
+                          {/* NxWM Taskbar Top */}
+                          <div className="h-7 bg-[#c0c0c0] border-b-2 border-white flex items-center justify-between px-2 text-xs font-bold text-black shadow-sm">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-2 py-0.5 bg-emerald-700 text-white font-mono text-[10px] rounded">Start</span>
+                              <span className="text-[11px]">NuttX NxWM 480x272</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                              <button className="px-1.5 py-0.5 bg-slate-200 border border-slate-400 rounded text-slate-800">[KB]</button>
+                              <span>18:40</span>
+                            </div>
+                          </div>
+
+                          {/* Desktop Icons */}
+                          <div className="p-4 grid grid-cols-4 gap-6 text-white text-[11px] font-semibold text-center">
+                            {['Hex Calculator', 'NxTerm', 'Clock', 'SysInfo', 'SD Card', 'UART2 RS232', 'Tools'].map((name) => (
+                              <div key={name} className="flex flex-col items-center gap-1 cursor-pointer hover:opacity-80">
+                                <div className="w-8 h-8 bg-slate-200/90 border border-white rounded flex items-center justify-center text-slate-900 shadow">
+                                  <TerminalSquare className="w-5 h-5" />
+                                </div>
+                                <span className="drop-shadow">{name}</span>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Notice Banner */}
+                          <div className="bg-black/80 text-amber-300 text-[10px] font-mono p-1 text-center border-t border-amber-500/40">
+                            Baseline Stock NxWM in 512KB Flash (16x16 icon constraints, monochrome bitmaps)
+                          </div>
+                        </div>
+                      )}
+
+                    </div>
+
+                    {/* Hardware Bezel Footer */}
+                    <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 mt-3 pt-2 border-t border-slate-900">
+                      <span>ADS7843E Touchscreen (SSP0 @ 100 kHz)</span>
+                      <span>16-Bit RGB565 Double Buffering Active</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Interactive Hardware Control Panel & Sliders */}
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-4">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Sliders className="w-4 h-4 text-blue-400" />
+                      Live Hardware Interactive Knobs
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Adjust these controls to simulate hardware inputs and watch the 4.3" TFT display respond:
+                    </p>
+
+                    {/* Potentiometer Slider */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-300 font-medium">ADC0 Potentiometer (R94):</span>
+                        <span className="font-mono text-amber-400 font-bold">
+                          {((potentiometerVal * 3.3) / 4095).toFixed(2)} V ({potentiometerVal})
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="4095"
+                        value={potentiometerVal}
+                        onChange={(e) => setPotentiometerVal(parseInt(e.target.value))}
+                        className="w-full accent-amber-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                      />
+                      <div className="flex justify-between text-[10px] font-mono text-slate-500">
+                        <span>0.0V (Min)</span>
+                        <span>1.65V (Mid)</span>
+                        <span>3.3V (Max)</span>
+                      </div>
+                    </div>
+
+                    {/* Accelerometer Pitch Slider */}
+                    <div className="space-y-1.5 pt-2 border-t border-slate-900">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-300 font-medium">MMA7455 Pitch (Tilt X):</span>
+                        <span className="font-mono text-cyan-400 font-bold">{pitchVal}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-45"
+                        max="45"
+                        value={pitchVal}
+                        onChange={(e) => setPitchVal(parseInt(e.target.value))}
+                        className="w-full accent-cyan-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                      />
+                    </div>
+
+                    {/* Accelerometer Roll Slider */}
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-300 font-medium">MMA7455 Roll (Tilt Y):</span>
+                        <span className="font-mono text-cyan-400 font-bold">{rollVal}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-45"
+                        max="45"
+                        value={rollVal}
+                        onChange={(e) => setRollVal(parseInt(e.target.value))}
+                        className="w-full accent-cyan-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                      />
+                    </div>
+
+                    {/* Backlight PWM Slider */}
+                    <div className="space-y-1.5 pt-2 border-t border-slate-900">
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-300 font-medium">LCD Backlight PWM (0x64):</span>
+                        <span className="font-mono text-purple-400 font-bold">
+                          {Math.round((backlightPwm / 255) * 100)}% (0x{backlightPwm.toString(16).toUpperCase()})
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="50"
+                        max="255"
+                        value={backlightPwm}
+                        onChange={(e) => setBacklightPwm(parseInt(e.target.value))}
+                        className="w-full accent-purple-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                      />
+                    </div>
+
+                    {/* Quick Presets */}
+                    <div className="pt-2 border-t border-slate-900 flex flex-wrap gap-1.5">
+                      <button 
+                        onClick={() => { setPitchVal(0); setRollVal(0); }}
+                        className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800"
+                      >
+                        Reset Tilt (Level)
+                      </button>
+                      <button 
+                        onClick={() => { setPotentiometerVal(2048); }}
+                        className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800"
+                      >
+                        50% Pot
+                      </button>
+                      <button 
+                        onClick={() => { setBacklightPwm(255); }}
+                        className="px-2 py-1 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300 rounded border border-slate-800"
+                      >
+                        100% Backlight
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* App Launch Simulator Modal */}
+                  {selectedApp && (
+                    <div className="bg-blue-950/40 border border-blue-500/30 p-3.5 rounded-xl space-y-2 animate-fadeIn font-mono text-[11px]">
+                      <div className="flex items-center justify-between text-blue-300 font-bold">
+                        <span>[binfmt] Launching {selectedApp}.elf</span>
+                        <button onClick={() => setSelectedApp(null)} className="text-slate-400 hover:text-white">✕</button>
+                      </div>
+                      <div className="text-slate-300 space-y-1 text-[10px]">
+                        <div>• Allocating in 32MB SDRAM @ 0xA0040000... OK</div>
+                        <div>• Dynamic Thumb-2 relocation & symbol linking... OK</div>
+                        <div>• Bound: printf, open, ioctl, malloc, nx_bitmap</div>
+                        <div className="text-emerald-400">• Running task PID 8 in SDRAM (0 Flash bytes consumed)</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+              </div>
+
+              {/* Architecture Comparison: Why Dynamic ELF in 32MB SDRAM Unlocks Better UI */}
+              <div className="bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-4">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  Why Dynamic SDRAM ELF Loading Unlocks a 10x Better Touch UI
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  <div className="bg-slate-900/60 p-3.5 rounded-lg border border-slate-800/80 space-y-2">
+                    <div className="font-bold text-red-400 flex items-center gap-2">
+                      <span>Stock NxWM Inside 512KB Flash (Current)</span>
+                    </div>
+                    <ul className="space-y-1.5 text-slate-400 text-[11px] list-disc list-inside">
+                      <li>Constrained by <strong>64.5 KB flash headroom</strong>.</li>
+                      <li>Icons limited to small monochrome or 16x16 bitmaps.</li>
+                      <li>Single-framebuffer drawing causes visible redraw flicker.</li>
+                      <li>Only fixed-size non-scalable bitmap fonts.</li>
+                      <li>Changing a UI screen requires a 4-minute serial ISP reflash.</li>
+                    </ul>
+                  </div>
+
+                  <div className="bg-slate-900/60 p-3.5 rounded-lg border border-slate-800/80 space-y-2">
+                    <div className="font-bold text-emerald-400 flex items-center gap-2">
+                      <span>Modern LVGL / Rich GUI in 32MB SDRAM (Via ELF)</span>
+                    </div>
+                    <ul className="space-y-1.5 text-slate-300 text-[11px] list-disc list-inside">
+                      <li>Powered by <strong>31.75 Megabytes of high-speed SDRAM</strong>!</li>
+                      <li>Full 32-bit alpha-blended color icons and vector graphics.</li>
+                      <li>Double/Triple buffering in SDRAM eliminates tearing at 60 FPS.</li>
+                      <li>TrueType vector fonts and smooth touch scrolling.</li>
+                      <li>Deploy new UI skins and apps in 0.1 seconds via FTP or SD card!</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        )}
 
         {/* TAB 1: HARDWARE AUDIT & CONFLICT MATRIX */}
         {activeTab === 'audit' && (
