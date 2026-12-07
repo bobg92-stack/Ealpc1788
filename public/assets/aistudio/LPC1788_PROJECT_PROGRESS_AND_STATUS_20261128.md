@@ -26,7 +26,9 @@ All subsystems have been audited against the physical schematics (**OEM Base Boa
 | **UART2 RS-232** | P0.10 (TXD2), P0.11 (RXD2) | `/dev/ttyS1` | **VERIFIED** | `CUART2Terminal` wired & verified in NxWM (`115200 8N1`, `JP6` -> DB9). |
 | **CAN1** | Transceiver U15 | `/dev/can0` | **STANDBY** | 250 kbit/s. Candidate for testing after jumper verification. |
 | **CAN2** | Unmounted U14 | None | **DISABLED** | Permantly disabled: default pins overlap LCD VD0/VD1; alternate overlap VD5/VD6. |
-| **USB1 OTG** | P1.27 - P1.29 | None | **DISABLED** | Conflicts with LCD signals. |
+| **USB1 OTG (`J19`/`J20`)** | P1.27 - P1.29 / U31 | None | **DISABLED** | Conflicts directly with 4.3" TFT LCD signals (`LCD_VD7`, `VD10..15`, `VD20..23`). |
+| **USB2 Host/Dev (`J22`/`J21`/`J32`)** | P0.31 (`DP`), `USB_D-2`, P0.12–14, P1.30–31 | OHCI / USBDev (Pending patch) | **USABLE (STANDBY)** | 100% conflict-free hardware (`JP17`/`JP18`/`JP19` 2–3=`J22` Host, 1–2=`J21` Dev). Disabled in `.config`; upstream `lpc17_40_usbhost.c` needs Port 2 patch. |
+| **USB0 Console (`J25`)** | FT232RL (`U23`) -> UART0 | `/dev/console`, `/dev/ttyUSB0` | **VERIFIED** | Dedicated to UART0 console, `lpc21isp`, and +5V USB power; cannot attach USB peripherals. |
 | **UART1** | Port 3 pins | None | **DISABLED** | Conflicts with 32-bit EMC/SDRAM memory bus. |
 | **ESP Wireless** | Unwired | None | **DEFERRED** | Deferred pending target hardware specification. |
 
@@ -416,6 +418,14 @@ All subsystems have been audited against the physical schematics (**OEM Base Boa
   - `scripts/`: Lua (`sensors.lua`) and MicroPython sample scripts.
   - `can/`: Sample OBD-II / CANbus trace log (`sample_can.log`).
   - `etc/init.d/rcS`: Automatic network bringup and `PATH=/mnt/sdcard/bin:$PATH` configuration.
+
+### Step — 2026-12-03 15:30 PST: Base Board Rev C USB Connector & Pin Audit (`J25`, `J19`/`J20`, `J22`/`J21`/`J32`)
+- **Verified All 6 Physical USB Connectors Against Schematics (`OEM_Base_Board_rev_C_954e1d3b.pdf` Sheets 11–13, `LPC1788_OEM_Board_revE_9206cdfc.pdf`):**
+  1. **`J25` (USB Mini-B, right edge near `J24`):** Wired to FT232RL (`U23`) -> `UART0` + ISP reset/bootloader + +5V input. Dedicated to console/`lpc21isp`/power only.
+  2. **`J19` (Mini-AB OTG) & `J20` (USB-A Host) — USB-1:** Unusable with the 4.3" TFT LCD because `P1.19..P1.29` and `P2.9` collide with `LCD_VD7`/`VD10..15`/`VD20..23` (and `U31` is unpopulated on Rev E).
+  3. **`J22` (USB-A Host), `J21` (USB-B Device), & `J32` (Mini-AB OTG) — USB-2:** **100% conflict-free and usable!** Pins `P0.31` (`USB2-DP`), `USB_D-2` (dedicated pin), `P0.12` (`USB2-PWREN` via `U20`), `P0.13` (`LED33` `USB2-UPLED`), `P0.14` (`USB2-CONN`), `P1.30` (`USB2-VBUS`), and `P1.31` (`USB2-OVRCR`) have zero overlap with LCD, Touch, Ethernet, SDIO, CAN1, I2C0, UART0/2, ADC0, or DAC0.
+- **Jumper & Power Notes:** `JP17`, `JP18`, `JP19` set to **2–3** route USB-2 to `J22` (USB-A Host) / `J32`; **1–2** routes to `J21` (USB-B Device). Use an external 5V barrel supply on `J24` if powering bus-powered USB devices alongside the LCD.
+- **Firmware Gap:** Currently disabled in `nuttx/.config`; enabling `J22` requires setting `CONFIG_LPC17_40_USBHOST=y`, patching `lpc17_40_usbhost.c` from hardcoded Port 1 (`USBOTG_STCTRL = 1`, `GPIO_USB_DP`, `P1.19..P1.27`) to Port 2, and keeping AHB SRAM Bank 1 (`0x20004000`) dedicated to OHCI DMA rather than heap.
 
 
 
