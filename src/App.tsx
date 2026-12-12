@@ -13,7 +13,7 @@ type ActiveView = 'overview' | 'captioncall' | 'lcd' | 'wiring' | 'elfs' | 'cli'
 
 const NAV_ITEMS: Array<{ id: ActiveView; label: string }> = [
   { id: 'overview', label: 'Overview' },
-  { id: 'captioncall', label: '67TB Target' },
+  { id: 'captioncall', label: '67TB & SDR' },
   { id: 'lcd', label: 'LCD Studio' },
   { id: 'wiring', label: 'Wiring & Pins' },
   { id: 'elfs', label: '42 ELFs' },
@@ -85,7 +85,7 @@ export default function App() {
       <footer className="border-t border-slate-800/80 bg-[#07090E]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs font-mono text-slate-500">
           <div className="truncate">
-            {SYSTEM_META.workspace} · eth0 {SYSTEM_META.boardIp} · PSoC {SYSTEM_META.psocFwVersion} · RingNet C50 v2
+            {SYSTEM_META.workspace} · 67TB Trixie {SYSTEM_META.bonanzaKernel} ({SYSTEM_META.bonanzaIp}) · LPC {SYSTEM_META.boardIp} · SDR :8090
           </div>
           <button
             onClick={() => setManualsOpen(true)}

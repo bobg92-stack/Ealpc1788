@@ -40,95 +40,95 @@ const NODE_DETAILS: Record<NodeId, NodeDetail> = {
     title: 'CY8CKIT-050B PSoC 5LP Coprocessor',
     subtitle: 'CY8C5868AXI-LP035 · Cortex-M3 @ 60 MHz · Bare-Metal FW v2.2',
     role: 'Multi-voltage Universal Auto-Probe (CMD_UNIPROBE 0x6F), 20-bit DelSig DMM, 781.5 kS/s Dual SAR Scope, 50 kHz AWG, 16-ch LA, ROM/IC tester, and switchable PC USB personalities.',
-    verifiedState: 'Verified live 2026-12-09 (PCAP=0x001FFFFF, CCAP=0x00003FFF, UNIPROBE=YES)',
-    linkSummary: 'Primary USBFS J2 -> LPC1788 J22 (/dev/ttyACM0, ~420+ KB/s zero-delay RX) · Backup I2C0 0x58 on P12[0..1]',
+    verifiedState: 'Live 2026-12-12 · 4 link modes to 67TB (TCP :5050, LPC, I2C2 0x58, UART4)',
+    linkSummary: 'Enclosure: Port D (Pin 34/33/37 -> J15-9/10/1, Pin 38/40 <- J23 +5V/GND, J10/J11=3.3V) · External Port E (P1) w/ 4x 470Ω on J23/J20/J17/J13',
     specs: [
-      { label: 'Firmware Image', value: '48,540 B (text=48440, data=100, bss=38560)' },
-      { label: 'Silicon Device ID', value: '0x2E123069 (PANTHER_DEVICE_ID)' },
-      { label: 'Calibrated VDDA', value: '5,019 mV (via BUS_SW2 ABUS3 loopback)' },
-      { label: 'Universal Probe Bus', value: 'SIO P12[4..7,2..3] (1.8V-5.5V) or ADC P3[0..5]' },
-      { label: 'Protection Harness', value: '4x 470Ω + 2x 220Ω breadboard inline + GND' },
-      { label: 'Shared Capture Buffer', value: '32 KiB SRAM (4k Scope / 16,384-pt LA16)' },
+      { label: 'Firmware Image', value: '48,540 B (PCAP=0x001FFFFF, UNIPROBE=YES)' },
+      { label: 'Silicon / VDDA', value: '0x2E123069 · 5,019 mV calibrated' },
+      { label: 'Universal Probe Bus', value: 'SIO P12[4..7,2..3] (1.8V–5.5V) or P3[0..5]' },
+      { label: 'Protection Harness', value: '4x 470Ω + 2x 220Ω + direct GND (Port E)' },
+      { label: '67TB TCP Bridge', value: 'tcp://10.0.0.1:5050 (share_psoc_to_67tb.sh)' },
+      { label: 'Rescue / Guard', value: 'Hold SW2 1s -> RPC · Leave P0[2]/P0[4] open' },
     ],
   },
   ringnet: {
     id: 'ringnet',
     title: 'RingNet C50 REV6-T Dual-Radio Node',
     subtitle: 'nRF52832-QFAA + Semtech SX1262 (LLCC 062) + LP8072 PIR · RFNT FW v2',
-    role: 'Concurrent Sub-GHz SDR/Meshtastic node and 2.4 GHz BLE/ESB/Spectrum radio controlled zero-interrupt via SWD SRAM mailbox at 0x20004000.',
-    verifiedState: 'Verified live 2026-12-09 (DEVID=D3E9DE5F4E5E3596, SF12_OK=1, AES KAT=0x03)',
-    linkSummary: 'Option A: Permanent 4-wire J15 -> CN1 dock (<= +14 dBm) · Option B: PSoC SIO bridge',
+    role: 'Concurrent Sub-GHz SDR/Meshtastic node and 2.4 GHz BLE/ESB/Spectrum radio controlled via SWD SRAM mailbox (0x20004000) and monitored live in 67TB Bench Deck.',
+    verifiedState: 'Live 2026-12-12 · Phase 1 850–1950 MHz cellular coax antenna upgrade planned',
+    linkSummary: 'Internal Dock: LPC1788 J15-1,2,6,11 -> CN1 (TX <= +14 dBm, no battery) · 67TB MQTT logging on bonanza/mesh/#',
     specs: [
       { label: 'Radio / Scout Sizes', value: '11,348 B (radio) · 3,308 B (scout)' },
       { label: 'SWD Mailbox RAM', value: '0x20004000 (3,480 B, MAGIC=0x52464E54)' },
       { label: 'Meshtastic OTA', value: 'US915 906.875 MHz · SW 0x24B4 · AES-128-CTR' },
-      { label: 'Sub-GHz Noise Floor', value: '-116 to -118 dBm (-92 dBm peak observed)' },
-      { label: '2.4 GHz Modes', value: 'BLE Passive/Active, 84-ch SPEC, ESB 1M/2M, BLE 2M' },
+      { label: 'Phase 1 Antenna Mod', value: '850–1950 MHz coax (leads <= 2–3 mm, braid on shield rim)' },
+      { label: '2.4 GHz Modes', value: 'BLE Passive/Active, 84-ch SPEC, ESB 1M/2M' },
       { label: 'Safety Guard', value: 'rswd_is_nrf52() enforces CTRL-AP 0x02880000' },
     ],
   },
   wispy: {
     id: 'wispy',
     title: 'MetaGeek Wi-Spy RF Spectrum Analyzer',
-    subtitle: 'NuttX Kernel Driver usbhost_wispy.c · /dev/wispy0..N · wispy.elf',
-    role: 'Direct hardware 2.4 GHz and 5 GHz USB HID spectrum sweep with peak hold, channel overlays (Wi-Fi, BLE, ZigBee), and scrolling waterfall.',
-    verifiedState: 'Verified live 2026-12-09 on Wi-Spy 2.4x via J22 USB Host',
-    linkSummary: 'Direct USB to LPC1788 J22 or shared USB Hub alongside CY8CKIT-050B J2',
+    subtitle: 'NuttX Kernel Driver usbhost_wispy.c · /dev/wispy0..N · spectool_net',
+    role: 'Direct hardware 2.4 GHz and 5 GHz USB HID spectrum sweep on LPC1788 J22 (wispy.elf) or Host PC USB streaming to 67TB via spectool_curses / spectool_net.',
+    verifiedState: 'Verified live on Wi-Spy 2.4x (covers 2.4 GHz alongside RingNet nRF52)',
+    linkSummary: 'LPC1788 J22 USB-A (kept accessible outside enclosure) or Host PC USB -> spectool_net :30569',
     specs: [
       { label: 'Kernel Driver', value: 'CONFIG_USBHOST_WISPY=y (/dev/wispy0..15)' },
       { label: 'Supported Models', value: 'Gen 1a/1b, 2.4i, 2.4x v1/v2, DBx v1/v2/v3' },
       { label: '2.4x v1 Resolution', value: '256 bins (~328 kHz spacing, CC2500)' },
-      { label: 'IOCTLs Exposed', value: 'GET_INFO, SET_REPORT, GET_REPORT, FLUSH' },
+      { label: '67TB Integration', value: 'spectool_curses & spectool_net (:30569)' },
       { label: 'UI Overlays', value: 'Wi-Fi 1/6/11, BLE Adv/Data, ZigBee, TURBO' },
       { label: 'Touchscreen App', value: 'wispy.elf (11,760 B)' },
     ],
   },
   pc: {
     id: 'pc',
-    title: 'Host PC (Kali Linux Workstation)',
-    subtitle: '10.0.0.1/24 Ethernet · /dev/ttyUSB0 FTDI · /home/bg9211014/lpc1788_workspace',
-    role: 'Cross-compilation host (arm-none-eabi-gcc), lpc21isp flasher, HTTP deploy server, Telnet/GDB client, and optional direct PSoC PC USB host.',
-    verifiedState: 'Active build & deploy host (RTT ~0.15 ms to 10.0.0.2)',
-    linkSummary: 'Ethernet -> LPC1788 eth0 (10.0.0.2) · UART0 /dev/ttyUSB0 (57600 ISP / 115200 NSH)',
+    title: 'Host PC · Wideband SDR & Build Hub',
+    subtitle: '10.0.0.1/24 Ethernet · rf_bench_hub.py (:8090 / :1234) · PSoC Bridge (:5050)',
+    role: 'Runs the zero-sudo Wideband SDR Hub (500 kHz – 1.7 GHz via librtlsdr.so.0 or --demo synthetic IQ), bridges PSoC USB to TCP :5050, shares workspace via SSHFS, and compiles firmware.',
+    verifiedState: 'Active SDR Hub + Build/Deploy Host (2026-12-12)',
+    linkSummary: 'Ethernet 10.0.0.1 -> 67TB (10.0.0.3) & LPC1788 (10.0.0.2) · USB -> RTL-SDR V4 & PSoC J2',
     specs: [
-      { label: 'Ethernet Deploy', value: 'http://10.0.0.1:8000 -> NSH wget (<= 78 chars)' },
-      { label: 'ISP Flash Baud', value: '57600 8N1 (12000 kHz XTAL, mandatory)' },
-      { label: 'Remote Debug', value: 'gdb-multiarch -> target remote 10.0.0.2:3333' },
-      { label: 'Logic Capture', value: 'PulseView / sigrok -> 10.0.0.2:9999 (SUMP)' },
-      { label: 'Direct PSoC CLI', value: 'psoc5lp_coproc/psoc_cli.py (/dev/ttyACM0)' },
-      { label: 'Host Guardrail', value: 'Never touch USB 04b4:5682 (BLE mouse dongle)' },
+      { label: 'Web Waterfall / REST', value: 'http://10.0.0.1:8090/ (256-bin FFT + PCM)' },
+      { label: 'rtl_tcp IQ Stream', value: 'tcp://10.0.0.1:1234 (RTL0 v0 · 9 Presets)' },
+      { label: 'PSoC TCP Bridge', value: 'tcp://10.0.0.1:5050 (share_psoc_to_67tb.sh)' },
+      { label: 'SSHFS Workspace', value: 'Mounts on 67TB at /home/bonanza/host_bench' },
+      { label: 'ISP / GDB / Deploy', value: 'lpc21isp 57600 · gdb :3333 · deploy_rf_suite' },
+      { label: 'Host Guardrail', value: 'Never touch USB 04b4:5682 (mouse dongle)' },
     ],
   },
   captioncall: {
     id: 'captioncall',
-    title: 'CaptionCall 67TB (Project D Linux Terminal)',
-    subtitle: '2015 Mainboard · SanDisk SDIN7DP2-4G eMMC · Reported i.MX6 Quad + 7" Touch',
-    role: 'Active bench integration target: passive J5 UART discovery via PSoC DMM/LA16, live 115200 8N1 U-Boot/Linux console via LPC1788 J15-7/8 UART2, and permanent 10.0.0.3/24 LAN workstation.',
-    verifiedState: 'PCB inspected 2026-12-09 (J5 open, J23=ANT harness, J5 passive probe next)',
-    linkSummary: 'LPC1788 J15-1/7/8 UART2 -> verified J5 (GND/TX/RX, 470Ω protected) · RJ45 LAN -> 10.0.0.3/24',
+    title: 'CaptionCall 67TB ("Bonanza") Workstation',
+    subtitle: 'i.MX6DL @ 792 MHz · Debian 13 (Trixie armhf) · Linux 6.12.121 · 10.0.0.3/24',
+    role: 'Main 1024x600 touchscreen workstation, Mosquitto MQTT hub (:1883), Bonanza Bench Deck (PSoC/LPC/RF/LoRa/SDR), Hardware Control Center (121.5 dB SPL safe mute), SIP phone, and Tiers 1–5 lab suite.',
+    verifiedState: 'Live Debian 13 Trixie (6.12.121) · Factory Slot 1 mmcblk1p3 untouched',
+    linkSummary: 'Dual-homed: Wi-Fi (Internet) + end0 10.0.0.3/24 (never-default=true) · NO populated USB ports on PCB (black part beside S1 is fuse F1)',
     specs: [
-      { label: 'Verified eMMC', value: 'SanDisk SDIN7DP2-4G (4 GB)' },
-      { label: 'UART Candidate', value: 'J5 (4-pin white shrouded, next to GND5)' },
-      { label: 'J23 Status', value: 'Occupied 3-wire harness to J1/ANT (NOT UART)' },
-      { label: 'Touch Ribbon', value: 'J1527FPCV1-67T (10-pin I2C SCL/SDA/INT)' },
-      { label: 'Console Link', value: 'LPC1788 /dev/ttyS1 (uartmon.elf, 115200 8N1)' },
-      { label: 'LAN Integration', value: '10.0.0.3/24 -> LPC :80/:23/:3333 & psoc_cli.py' },
+      { label: 'OS & Kernel', value: 'Debian 13 Trixie armhf · Linux 6.12.121' },
+      { label: 'RAM & Storage', value: '1 GB DDR3 + 384M zram0 · 2.2G/3.5G eMMC (66%)' },
+      { label: 'Credentials & VNC', value: 'bonanza / bonanza · noVNC :6080 (opt-in)' },
+      { label: 'MQTT Telemetry', value: 'Mosquitto 10.0.0.3:1883 (~/bench_mesh.db)' },
+      { label: 'Audio Safety', value: 'Boots muted (-20 dB) · Hold Speaker >=0.65s' },
+      { label: 'Power Rule', value: '12 V DC jack (J7) ONLY — GND+signals on headers' },
     ],
   },
   esp32: {
     id: 'esp32',
-    title: 'Planned Expansion: ESP32-D Companion',
-    subtitle: 'Wi-Fi / BLE Co-Processor or Dedicated Meshtastic Serial Bridge',
-    role: 'Planned wireless expansion connecting via J15-7/8 UART2, J22 USB hub, J15-9/10 I2C0, or directly to RingNet C50 CN2 UART.',
-    verifiedState: 'Wiring paths verified; external >= 500 mA power required',
-    linkSummary: 'Recommended: J15-7/8 UART2 TTL (JP6 closed) with external 3.3V/5V supply + shared J15-1 GND',
+    title: 'Optional Phase 3: ESP32-D Smart RF Hub',
+    subtitle: 'HMC241 SP4T Switch · PE4302 Attenuator · AD8317 Power Meter · MQTT',
+    role: 'Optional ~$25 MQTT-controlled RF antenna switch, 0–31.5 dB step attenuator, log power detector, and passive Wi-Fi/BLE scanner publishing to 67TB Mosquitto (bonanza/rfhub/#).',
+    verifiedState: 'Blueprint staged (rf_bench/esp32_rf_hub_sketch/esp32_rf_hub.ino)',
+    linkSummary: 'Power: >= 500 mA from J23 +5 V rail (NEVER J15-2!) · UART2 J15-7/8 (JP6 closed) + MQTT 10.0.0.3:1883',
     specs: [
-      { label: 'UART2 Hookup', value: 'J15-8 TX -> ESP RX, J15-7 RX <- ESP TX' },
-      { label: 'Power Rule', value: 'NEVER use J15-2 (+3.3V 250 mA max); needs >= 500 mA' },
-      { label: 'USB Option', value: 'Plug ESP32 USB-UART into J22 USB Hub' },
-      { label: 'I2C0 Option', value: 'Free address outside 0x1D, 0x48, 0x50, 0x55..58, 0x60' },
-      { label: 'RingNet Bridge', value: 'CN2 TX/RX/GND (3.3 V when CN1 Vcc = 3.3 V)' },
-      { label: 'Base Board Jumper', value: 'Verify JP6 (1-2, 3-4, 5-6) closed for UART2 TTL' },
+      { label: 'HMC241 SP4T Switch', value: 'CTL_A=GPIO16, CTL_B=GPIO17 (P0=50Ω dummy)' },
+      { label: 'PE4302 Attenuator', value: 'LE=GPIO18, CLK=GPIO19, DATA=GPIO21 (0–31.5 dB)' },
+      { label: 'AD8317 Log Detector', value: 'VOUT -> GPIO34 (ADC1_CH6 live dBm)' },
+      { label: 'MQTT Topic Tree', value: 'bonanza/rfhub/# @ 10.0.0.3:1883' },
+      { label: 'Power Guardrail', value: 'NEVER use J15-2 (250 mA max); needs >= 500 mA' },
+      { label: 'RF Guardrail', value: 'Port 2 JFET Whip RX-ONLY (> 30 dB TX iso)' },
     ],
   },
 };
@@ -136,7 +136,7 @@ const NODE_DETAILS: Record<NodeId, NodeDetail> = {
 export const OverviewView: React.FC<{ onJumpToTab: (tab: 'lcd' | 'wiring' | 'elfs' | 'cli' | 'captioncall') => void }> = ({
   onJumpToTab,
 }) => {
-  const [selectedNode, setSelectedNode] = useState<NodeId>('lpc1788');
+  const [selectedNode, setSelectedNode] = useState<NodeId>('captioncall');
   const detail = NODE_DETAILS[selectedNode];
 
   const flashPct = ((SYSTEM_META.kernelBytes / SYSTEM_META.flashTotalBytes) * 100).toFixed(2);
@@ -147,46 +147,46 @@ export const OverviewView: React.FC<{ onJumpToTab: (tab: 'lcd' | 'wiring' | 'elf
       {/* Top Hero Metric Strip (4-column full-width strip, crisp tabular numerals) */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-slate-800 border border-slate-800 rounded-lg overflow-hidden">
         <div className="bg-[#0D111A] p-5">
-          <div className="text-xs font-medium text-slate-400">LPC1788 NuttX 13.1.1 Flash</div>
+          <div className="text-xs font-medium text-slate-400">CaptionCall 67TB · Debian 13</div>
+          <div className="mt-2 flex items-baseline">
+            <span className="text-2xl font-semibold font-mono tabular-nums text-emerald-400">6.12.121</span>
+            <span className="text-xs font-mono text-slate-400 ml-1.5">Linux</span>
+          </div>
+          <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-400">
+            10.0.0.3 · 2.2G/3.5G eMMC (66%) · MQTT :1883
+          </div>
+        </div>
+
+        <div className="bg-[#0D111A] p-5">
+          <div className="text-xs font-medium text-slate-400">Wideband RF &amp; SDR Hub</div>
+          <div className="mt-2 flex items-baseline">
+            <span className="text-2xl font-semibold font-mono tabular-nums text-cyan-400">500k–1.7G</span>
+            <span className="text-xs font-mono text-slate-400 ml-1.5">Hz</span>
+          </div>
+          <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-400">
+            :8090 Waterfall · :1234 rtl_tcp · 9 Presets + 2.4G
+          </div>
+        </div>
+
+        <div className="bg-[#0D111A] p-5">
+          <div className="text-xs font-medium text-slate-400">LPC1788 NuttX 13.1.1 + ELFs</div>
           <div className="mt-2 flex items-baseline">
             <span className="text-2xl font-semibold font-mono tabular-nums text-slate-100">491,088</span>
             <span className="text-xs font-mono text-slate-400 ml-1.5">B</span>
           </div>
           <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-400">
-            {flashPct}% of 512 KiB · {flashFree.toLocaleString()} B free
+            {flashPct}% flash ({flashFree.toLocaleString()} B free) · 42 ELFs
           </div>
         </div>
 
         <div className="bg-[#0D111A] p-5">
-          <div className="text-xs font-medium text-slate-400">PSoC 5LP Coprocessor FW v2.2</div>
+          <div className="text-xs font-medium text-slate-400">PSoC 5LP v2.2 + RingNet v2</div>
           <div className="mt-2 flex items-baseline">
-            <span className="text-2xl font-semibold font-mono tabular-nums text-cyan-400">48,540</span>
+            <span className="text-2xl font-semibold font-mono tabular-nums text-amber-400">48,540</span>
             <span className="text-xs font-mono text-slate-400 ml-1.5">B</span>
           </div>
           <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-400">
-            CMD_UNIPROBE 0x6F · VDDA {SYSTEM_META.psocVddaMv} mV
-          </div>
-        </div>
-
-        <div className="bg-[#0D111A] p-5">
-          <div className="text-xs font-medium text-slate-400">RingNet C50 Dual-Radio v2</div>
-          <div className="mt-2 flex items-baseline">
-            <span className="text-2xl font-semibold font-mono tabular-nums text-amber-400">11,348</span>
-            <span className="text-xs font-mono text-slate-400 ml-1.5">B</span>
-          </div>
-          <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-400">
-            SX1262 SF12 + nRF52 2.4G · AES KAT 0x03
-          </div>
-        </div>
-
-        <div className="bg-[#0D111A] p-5">
-          <div className="text-xs font-medium text-slate-400">Dynamic SD-Card ELF Suite</div>
-          <div className="mt-2 flex items-baseline">
-            <span className="text-2xl font-semibold font-mono tabular-nums text-slate-100">42</span>
-            <span className="text-xs font-mono text-slate-400 ml-1.5">ELFs</span>
-          </div>
-          <div className="mt-1.5 text-xs font-mono tabular-nums text-slate-400">
-            446,908 B · 91 g_symtab · 32.2 MB SDRAM free
+            TCP :5050 / I2C 0x58 · RingNet 11,348 B
           </div>
         </div>
       </section>
@@ -266,10 +266,10 @@ export const OverviewView: React.FC<{ onJumpToTab: (tab: 'lcd' | 'wiring' | 'elf
                   stroke={selectedNode === 'pc' ? '#06B6D4' : '#334155'}
                   strokeWidth={selectedNode === 'pc' ? '2' : '1'}
                 />
-                <text x="34" y="96" fill="#F8FAFC" fontSize="12" fontWeight="600" fontFamily="IBM Plex Sans">Host PC (Linux)</text>
-                <text x="34" y="114" fill="#94A3B8" fontSize="9.5" fontFamily="IBM Plex Mono">10.0.0.1/24</text>
-                <text x="34" y="130" fill="#64748B" fontSize="9" fontFamily="IBM Plex Mono">lpc21isp · gdb</text>
-                <text x="34" y="144" fill="#64748B" fontSize="9" fontFamily="IBM Plex Mono">http :8000 · CLI</text>
+                <text x="34" y="96" fill="#F8FAFC" fontSize="12" fontWeight="600" fontFamily="IBM Plex Sans">Host PC · SDR</text>
+                <text x="34" y="114" fill="#22D3EE" fontSize="9.5" fontFamily="IBM Plex Mono">10.0.0.1 · :8090</text>
+                <text x="34" y="130" fill="#94A3B8" fontSize="9" fontFamily="IBM Plex Mono">rtl_tcp :1234</text>
+                <text x="34" y="144" fill="#64748B" fontSize="9" fontFamily="IBM Plex Mono">PSoC :5050 · SSHFS</text>
               </g>
 
               {/* Node: LPC1788 */}
@@ -339,9 +339,9 @@ export const OverviewView: React.FC<{ onJumpToTab: (tab: 'lcd' | 'wiring' | 'elf
                   strokeWidth={selectedNode === 'captioncall' ? '2' : '1'}
                 />
                 <text x="34" y="203" fill="#F8FAFC" fontSize="12" fontWeight="600" fontFamily="IBM Plex Sans">CaptionCall 67TB</text>
-                <text x="34" y="219" fill="#34D399" fontSize="9.5" fontFamily="IBM Plex Mono">Project D · 10.0.0.3/24</text>
-                <text x="34" y="235" fill="#94A3B8" fontSize="9" fontFamily="IBM Plex Mono">SDIN7DP2-4G · J5 UART</text>
-                <text x="34" y="250" fill="#64748B" fontSize="8.5" fontFamily="IBM Plex Mono">7&quot; Linux Bench Terminal</text>
+                <text x="34" y="219" fill="#34D399" fontSize="9.5" fontFamily="IBM Plex Mono">Debian 13 · 6.12.121</text>
+                <text x="34" y="235" fill="#94A3B8" fontSize="9" fontFamily="IBM Plex Mono">1024x600 · MQTT :1883</text>
+                <text x="34" y="250" fill="#64748B" fontSize="8.5" fontFamily="IBM Plex Mono">10.0.0.3/24 · Bench Deck</text>
               </g>
 
               {/* Node: Planned ESP32-D */}
@@ -353,10 +353,10 @@ export const OverviewView: React.FC<{ onJumpToTab: (tab: 'lcd' | 'wiring' | 'elf
                   strokeWidth={selectedNode === 'esp32' ? '2' : '1'}
                   strokeDasharray={selectedNode === 'esp32' ? undefined : '4 3'}
                 />
-                <text x="34" y="310" fill="#E2E8F0" fontSize="12" fontWeight="600" fontFamily="IBM Plex Sans">Planned: ESP32-D</text>
-                <text x="34" y="326" fill="#94A3B8" fontSize="9.5" fontFamily="IBM Plex Mono">Wi-Fi / BLE Companion</text>
-                <text x="34" y="341" fill="#64748B" fontSize="9" fontFamily="IBM Plex Mono">UART2 / J22 Hub / CN2</text>
-                <text x="34" y="355" fill="#F59E0B" fontSize="8.5" fontFamily="IBM Plex Mono">External &gt;= 500 mA power</text>
+                <text x="34" y="310" fill="#E2E8F0" fontSize="12" fontWeight="600" fontFamily="IBM Plex Sans">Phase 3: ESP32-D Hub</text>
+                <text x="34" y="326" fill="#94A3B8" fontSize="9.5" fontFamily="IBM Plex Mono">HMC241 · PE4302 · AD8317</text>
+                <text x="34" y="341" fill="#64748B" fontSize="9" fontFamily="IBM Plex Mono">MQTT bonanza/rfhub/#</text>
+                <text x="34" y="355" fill="#F59E0B" fontSize="8.5" fontFamily="IBM Plex Mono">J23 +5V &gt;= 500 mA only</text>
               </g>
             </svg>
           </div>
@@ -392,12 +392,12 @@ export const OverviewView: React.FC<{ onJumpToTab: (tab: 'lcd' | 'wiring' | 'elf
           </div>
 
           <div className="mt-6 pt-4 border-t border-slate-800 flex flex-wrap gap-3">
-            {selectedNode === 'captioncall' ? (
+            {selectedNode === 'captioncall' || selectedNode === 'pc' || selectedNode === 'esp32' ? (
               <button
                 onClick={() => onJumpToTab('captioncall')}
                 className="px-4 py-2 text-xs font-medium rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/25 transition-colors whitespace-nowrap shrink-0"
               >
-                Open 67TB Integration Guide
+                Open 67TB &amp; SDR Bench
               </button>
             ) : (
               <button
@@ -478,9 +478,9 @@ export const OverviewView: React.FC<{ onJumpToTab: (tab: 'lcd' | 'wiring' | 'elf
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         <div className="bg-[#0D111A] border border-slate-800 rounded-lg overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-800">
-            <h2 className="text-base font-semibold text-slate-100">Host PC Access Endpoints</h2>
+            <h2 className="text-base font-semibold text-slate-100">Bench Network &amp; SDR Endpoints</h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Static eth0 {SYSTEM_META.boardIp} (MAC {SYSTEM_META.boardMac}) · Host PC {SYSTEM_META.hostIp}
+              Host PC {SYSTEM_META.hostIp} · LPC1788 {SYSTEM_META.boardIp} · CaptionCall 67TB {SYSTEM_META.bonanzaIp}
             </p>
           </div>
           <div className="divide-y divide-slate-800/80">

@@ -85,9 +85,12 @@ export interface OperatorRecipe {
 
 export const SYSTEM_META = {
   workspace: '/home/bg9211014/lpc1788_workspace',
-  lastUpdated: '2026-12-09',
+  lastUpdated: '2026-12-12',
   hostIp: '10.0.0.1',
   boardIp: '10.0.0.2/24',
+  bonanzaIp: '10.0.0.3/24',
+  bonanzaOs: 'Debian 13 (Trixie armhf)',
+  bonanzaKernel: '6.12.121',
   boardMac: '00:e0:de:ad:be:ef',
   kernelBytes: 491088,
   flashTotalBytes: 524288,
@@ -105,6 +108,38 @@ export const SYSTEM_META = {
 };
 
 export const MANUAL_FILES = [
+  {
+    id: '67tb-psoc5lp-human-guide',
+    title: 'CaptionCall 67TB & PSoC 5LP Plain-English User Guide',
+    filename: '67TB_AND_PSOC5LP_HUMAN_USER_GUIDE.md',
+    url: '/assets/aistudio/67TB_AND_PSOC5LP_HUMAN_USER_GUIDE_faeb88c7.md',
+    scope: 'Live Debian 13 Trixie (6.12.121) 67TB guide: physical keypad/dial controls, 121.5 dB SPL audio safety, Bench Deck & Control Center, Tiers 1–5 apps, 4 PSoC link modes, CLI & Wideband SDR',
+    updated: '2026-12-12',
+  },
+  {
+    id: 'wideband-rf-sdr-plan',
+    title: 'Wideband RF, Multi-Radio SDR & Enclosure Integration Plan',
+    filename: 'WIDEBAND_RF_AND_SDR_BENCH_PLAN.md',
+    url: '/assets/aistudio/WIDEBAND_RF_AND_SDR_BENCH_PLAN_1bed9575.md',
+    scope: '500 kHz – 1.7 GHz + 2.4 GHz SDR Hub (rf_bench_hub.py :8090 / rtl_tcp :1234 / PSoC :5050), Phase 1 RingNet 850–1950 MHz coax mod, single-enclosure Port D/E wiring & Phase 3 ESP32-D RF Hub',
+    updated: '2026-12-12',
+  },
+  {
+    id: 'captioncall-custom-linux-master',
+    title: 'CaptionCall 67TB Custom Linux & Full Hardware Master Spec',
+    filename: 'CAPTIONCALL_67TB_CUSTOM_LINUX_MASTER_SPEC.md',
+    url: '/assets/aistudio/CAPTIONCALL_67TB_CUSTOM_LINUX_MASTER_SPEC.md',
+    scope: 'Expert technical dossier: full verified i.MX6DL hardware matrix, live root/IOMUXC/I2C/GPIO audit toolkit, Alpine 3.0.35 fast-track & Mainline 6.x + Debian/Kali full-feature OS blueprint',
+    updated: '2026-12-10',
+  },
+  {
+    id: 'captioncall-unlock-guide',
+    title: 'CaptionCall 67TB Live Unlock & Bench Integration Guide',
+    filename: 'CAPTIONCALL_67TB_UNLOCK_AND_INTEGRATION_GUIDE.md',
+    url: '/assets/aistudio/CAPTIONCALL_67TB_UNLOCK_AND_INTEGRATION_GUIDE.md',
+    scope: 'Live-verified i.MX6DL 1024x600 profile, J5/J9 pinouts, U-Boot printenv, progress log & unlock/integration steps',
+    updated: '2026-12-10',
+  },
   {
     id: 'user-manual',
     title: 'LPC5LP User & Operator Manual',
@@ -216,11 +251,16 @@ export const BUILD_ARTIFACTS: BuildArtifact[] = [
 ];
 
 export const HOST_ENDPOINTS = [
-  { service: 'Telnet NSH Shell', address: 'telnet 10.0.0.2 23', provider: 'NuttX telnetd', purpose: 'Remote NSH console, ringtool.elf, wget deploy, i2c, ps, free' },
-  { service: 'Web Dashboard', address: 'http://10.0.0.2/', provider: 'httpd.elf (:80, -d daemon)', purpose: 'SD file manager, raw upload/download, remote NSH, live /screen.bmp' },
-  { service: 'GDB Remote Server', address: '10.0.0.2:3333', provider: 'gdbstub.elf (TCP :3333)', purpose: 'Multi-arch debugger: Cortex-M (6 FPB BPs), RP2040, RISC-V, CH32V, STM8' },
-  { service: 'SUMP Logic Analyzer', address: '10.0.0.2:9999', provider: 'logican.elf (TCP :9999)', purpose: 'sigrok / PulseView OLS client for local 5-ch J15 capture' },
-  { service: 'Direct PSoC PC USB', address: '/dev/ttyACM0 (04b4:f232)', provider: 'CY8CKIT-050B J2 -> PC', purpose: 'psoc_cli.py, flashrom serprog, OpenOCD bitbang, PulseView SUMP, Bus Pirate' },
+  { service: 'Wideband SDR Waterfall', address: 'http://10.0.0.1:8090/', provider: 'rf_bench_hub.py (Host PC)', purpose: '256-bin FFT waterfall, 9 RF presets (500 kHz – 1.7 GHz), REST /api/* & 22050 Hz PCM /api/audio.raw' },
+  { service: 'SDR rtl_tcp IQ Stream', address: 'tcp://10.0.0.1:1234', provider: 'rf_bench_hub.py rtl_tcp v0', purpose: 'Standard RTL0 IQ stream for GQRX, SDR++, multimon-ng, rtl_433 & bonanza-sdr-client' },
+  { service: 'PSoC USB-to-TCP Bridge', address: 'tcp://10.0.0.1:5050', provider: 'share_psoc_to_67tb.sh (PC)', purpose: 'Bridges Host PC /dev/ttyACM0 (115200 8N1) to CaptionCall 67TB Bench Deck & psoc-cli' },
+  { service: '67TB MQTT Broker', address: '10.0.0.3:1883', provider: 'Mosquitto on 67TB Trixie', purpose: 'bonanza/mesh/# & bonanza/rfhub/# telemetry -> ~/bench_mesh.db + blue_caption_led blink' },
+  { service: '67TB Remote Desktop', address: 'http://10.0.0.3:6080/vnc.html', provider: 'noVNC (:6080) / VNC (:5900)', purpose: 'Opt-in remote 1024x600 XFCE desktop (toggle in Control Center -> System & Perf)' },
+  { service: '67TB Workstation SSH', address: 'ssh bonanza@10.0.0.3', provider: 'Debian 13 Trixie · 6.12.121', purpose: 'Login bonanza / bonanza; dual-homed Wi-Fi Internet + end0 10.0.0.3 (never-default=true)' },
+  { service: 'LPC1788 Web Dashboard', address: 'http://10.0.0.2/', provider: 'httpd.elf (:80, -d daemon)', purpose: 'SD file manager, raw upload/download, remote NSH & on-demand /screen.bmp' },
+  { service: 'LPC1788 Telnet NSH', address: 'telnet 10.0.0.2 23', provider: 'NuttX telnetd', purpose: 'Remote NSH console, ringtool.elf, wget deploy (<= 78 chars), i2c, ps, free' },
+  { service: 'LPC1788 GDB Remote', address: '10.0.0.2:3333', provider: 'gdbstub.elf (TCP :3333)', purpose: 'Multi-arch debugger: Cortex-M (6 FPB BPs), RP2040, RISC-V, CH32V, STM8' },
+  { service: 'LPC1788 SUMP LA', address: '10.0.0.2:9999', provider: 'logican.elf (TCP :9999)', purpose: 'sigrok / PulseView OLS client for local 5-ch J15 capture' },
 ];
 
 export const SD_DIRECTORY_MAP = [
@@ -652,32 +692,32 @@ export const CAPTIONCALL_PHOTOS: BenchPhotoEvidence[] = [
 
 export const CAPTIONCALL_LANDMARKS: CaptionCallLandmark[] = [
   {
-    designator: 'J5',
-    component: '4-Pin White Shrouded Vertical Header',
-    status: 'Verify Passively',
+    designator: 'J5 (5-Pin)',
+    component: '5-Pin White Shrouded Vertical Header (ttymxc1 115200 8N1)',
+    status: 'Verified on PCB',
     location: 'Lower-left PCB, directly below SanDisk eMMC & next to GND5 / SW1',
-    notes: 'Primary candidate for 3.3 V TTL UART (GND, TX, RX, VCC). Pin order is NOT assumed — verify GND continuity to GND5 and find the ~3.3 V idle/toggling TX pin passively before connecting any driver.',
+    notes: '100% VERIFIED LIVE (2-way Bonanza U-Boot >): Pin 1 = GND, Pin 3 = Phone RX, Pin 4 = Phone TX (3.33 V idle, ttymxc1 115200 8N1). Boot via rdinit=/bin/sh (embedded initramfs, no root=).',
   },
   {
     designator: 'GND5 / GND2',
     component: 'Exposed Ground Test Pads',
     status: 'Verified on PCB',
     location: 'GND5 immediately above J5; GND2 near lower-right edge',
-    notes: 'Safe reference points for multimeter continuity checks, PSoC LAB DMM (P0[7] Ref), and LA16 common ground.',
+    notes: 'Verified common ground reference points.',
   },
   {
     designator: 'SW1 (ON CTS)',
     component: '2-Position Micro DIP Switch',
     status: 'Verified on PCB',
     location: 'Immediately right of J5, left of SoC heatsink',
-    notes: 'Leave in factory position during initial discovery; record current state before any boot-mode testing.',
+    notes: 'Factory position boots Image 1 (Linux-BSP10.15-CC2.1.12.9) from eMMC mmc3 block 4608.',
   },
   {
-    designator: 'SDIN7DP2-4G',
-    component: 'SanDisk 4 GB eMMC Flash',
+    designator: 'SEM04G (eMMC)',
+    component: 'SanDisk SDIN7DP2-4G · 3.68 GiB eMMC (mmcblk0)',
     status: 'Verified on PCB',
     location: 'Left of black SoC heatsink',
-    notes: 'Visually confirms 4 GB eMMC storage (/dev/mmcblk0) matching the i.MX6 Quad 67T/67TB platform reports.',
+    notes: 'Partitions: p1 p2 p3 p4 < p5 p6 >. Dual A/B kernel slots: Image 1 @ blk 4608 (CC2.1.12.9, 15.9 MB) & Image 2 @ blk 70656 (CC2.1.12.8).',
   },
   {
     designator: 'J23',
@@ -687,25 +727,39 @@ export const CAPTIONCALL_LANDMARKS: CaptionCallLandmark[] = [
     notes: 'Occupied factory harness to J1/ANT — NOT the debug UART header.',
   },
   {
-    designator: 'J9 & J19',
-    component: 'Unpopulated 10-Pin (2x5) & 4-Pin Rows',
+    designator: 'J9 (2x5 Active)',
+    component: '10-Pin ARM JTAG Footprint (Live Voltages)',
     status: 'Verified on PCB',
-    location: 'J9 below SW1; J19 directly above J5',
-    notes: 'J9 matches an ARM JTAG footprint (reportedly cut traces on production boards). Do not solder until J5 UART is verified.',
+    location: 'Unpopulated 2x5 header below SW1',
+    notes: 'Confirmed active with live voltages (NOT cut). Unbrick/OpenOCD path if needed.',
+  },
+  {
+    designator: 'J19 (Cut)',
+    component: 'Unpopulated 4-Pin Row (Traces Cut)',
+    status: 'Verified on PCB',
+    location: 'Directly above J5',
+    notes: 'Confirmed as the only cut header on this 2015 board.',
   },
   {
     designator: 'J1527FPCV1-67T',
-    component: '10-Pin Capacitive Touch FPC',
+    component: '10-Pin Capacitive Touch FPC (ft5x06)',
     status: 'Verified on PCB',
     location: 'Upper-right PCB edge',
-    notes: 'Printed flex pinout: 2:VDD, 4:GND, 5:INT, 8:SCL, 9:SDA, 10:REST (I2C touch controller).',
+    notes: 'Verified driver: ft5x06 (input2) on 1024x600@60 RGB666 LVDS panel (fbmem=28M). Flex: 2:VDD, 4:GND, 5:INT, 8:SCL, 9:SDA, 10:REST.',
   },
   {
-    designator: 'SoC / RAM / Boot',
-    component: 'i.MX6 Quad · 1 GB DDR3 · U-Boot / Linux',
-    status: 'Reported (Unverified)',
-    location: 'Under black heatsink + 2x adjacent DDR3 ICs (U13)',
-    notes: 'Confirmed by Josh Max / community teardowns on 67T/67TB; confirm exact SoC, kernel version, and partitions from live J5 U-Boot/Linux boot log.',
+    designator: 'F1 (Beside S1)',
+    component: 'Shrouded Black Telecom Fuse (NOT USB)',
+    status: 'Verified on PCB',
+    location: 'Adjacent to S1 — J22 Micro-USB & J12 microSD are unpopulated pads',
+    notes: 'There are NO populated USB ports on the 67TB PCB. Move files & bridge instruments over Wi-Fi or Ethernet (10.0.0.3/24).',
+  },
+  {
+    designator: 'SoC / OS / Boot',
+    component: 'i.MX6DL (2-Core @ 792 MHz) · Debian 13 Trixie · Linux 6.12.121',
+    status: 'Verified on PCB',
+    location: '1 GB DDR3 + 384 MiB zram0 · 2.2G / 3.5G eMMC (66%, 1.2G free)',
+    notes: 'Live 1024x600 touch XFCE desktop (bonanza/bonanza), Mosquitto :1883, noVNC :6080, 121.5 dB SPL safe-mute audio interlock. Factory Slot 1 (mmcblk1p3) untouched + SHA-256 backups on PC.',
   },
 ];
 
@@ -811,4 +865,457 @@ gdb-multiarch fw.elf -ex "target remote 10.0.0.2:3333"
 # 4. Keep LPC1788 J15-7/8 <-> 67TB J5 wired as an always-on out-of-band BMC recovery console.`,
   },
 ];
+
+// ============================================================================
+// 2026-12-12 Live CaptionCall 67TB (Debian 13 Trixie / 6.12.121) & Wideband SDR
+// ============================================================================
+
+export interface BonanzaControl {
+  control: string;
+  action: string;
+  effect: string;
+  safety?: boolean;
+}
+
+export interface BonanzaDashboardTab {
+  app: 'Bonanza Bench Deck' | 'Hardware Control Center';
+  tab: string;
+  summary: string;
+  highlights: string;
+}
+
+export interface BonanzaSoftwareTier {
+  tier: string;
+  category: string;
+  packages: string[];
+  notes: string;
+}
+
+export interface WidebandSdrPreset {
+  id: string;
+  label: string;
+  freqMhz: string;
+  mode: string;
+  band: 'HF / SWL' | 'VHF' | 'UHF' | 'L-Band';
+  antenna: string;
+  decodeHint: string;
+  cliCmd: string;
+}
+
+export interface PsocLinkMethod {
+  id: 'A' | 'B' | 'C' | 'D';
+  name: string;
+  badge: string;
+  transport: string;
+  safetyLevel: 'Safest · Zero 67TB Wires' | 'Bench LAN · Zero 67TB Wires' | 'Direct 3.3 V Check Required';
+  bestFor: string;
+  wiring: string[];
+  cliCommand: string;
+  caution?: string;
+}
+
+export interface EnclosurePhase {
+  phase: string;
+  cost: string;
+  title: string;
+  summary: string;
+  steps: string[];
+  guardrail: string;
+}
+
+export interface BonanzaCliGroup {
+  id: string;
+  title: string;
+  host: 'CaptionCall 67TB (10.0.0.3)' | 'Host Linux PC (10.0.0.1)';
+  description: string;
+  commands: string;
+}
+
+export const BONANZA_KEYPAD_CONTROLS: BonanzaControl[] = [
+  { control: 'Rotary Dial', action: 'Turn left / right', effect: 'System Volume Down / Up' },
+  { control: 'Caption + Dial', action: 'Hold Caption, turn knob', effect: 'Adjust LCD Backlight (0..13/19, capped at 160/255 under 169/255 thermal ceiling)' },
+  { control: '# + Dial', action: 'Hold #, turn knob', effect: 'Mouse Scroll Wheel (scroll web pages, PDFs, terminals, logs)' },
+  { control: 'Caption Button', action: 'Short tap', effect: 'Open Applications Menu (Whisker Menu)' },
+  { control: 'Caption Button', action: 'Long press (>= 0.65 s)', effect: 'Open Bonanza Hardware Control Center' },
+  { control: 'Speaker Button', action: 'Short tap', effect: 'Show / Hide Onboard On-Screen Keyboard in any app' },
+  { control: 'Speaker Button', action: 'Long press (>= 0.65 s)', effect: 'Emergency Safe Audio Mute (immediately powers down Speaker & Headphone amps)', safety: true },
+  { control: '0 – 9 Keypad', action: 'Press', effect: 'Types digits 0 – 9 directly' },
+  { control: '* Key', action: 'Short tap / Long (>= 0.65 s)', effect: 'Short tap: Enter · Long press: Tab' },
+  { control: '# Key', action: 'Short tap', effect: 'Backspace key' },
+];
+
+export const BONANZA_DASHBOARDS: BonanzaDashboardTab[] = [
+  {
+    app: 'Bonanza Bench Deck',
+    tab: '1 · PSoC 5LP Lab',
+    summary: 'Multi-transport selector (Auto, I2C2 0x58, UART4, USB ACM, TCP 10.0.0.1:5050, Via LPC1788 10.0.0.2).',
+    highlights: 'Ping, SysInfo, 16x2 LCD text, LED3/4, UniProbe SENSE/AUTO/MAP, SIO voltage modes, DMM, Component ID, DIP IC Auto, LCR Bode & guarded USB mode switcher.',
+  },
+  {
+    app: 'Bonanza Bench Deck',
+    tab: '2 · LPC1788 Console',
+    summary: 'Live 10.0.0.2 online indicator (optional green_caption_led mirror) and 78-char safe NSH runner.',
+    highlights: 'Opens Web Dashboard (:80), grabs /screen.bmp into feh, launches NSH Telnet (:23), GDB :3333 hint, ringtool caps/radio/j15reset.',
+  },
+  {
+    app: 'Bonanza Bench Deck',
+    tab: '3 · RF Spectrum',
+    summary: 'Dark Cairo spectrum chart with yellow Peak-Hold curve across RingNet C50 and Wideband SDR Hub (:8090).',
+    highlights: '902–928 MHz SX1262, 2.4 GHz nRF52, 9 Wideband SDR presets, Auto 2.5 s refresh, Web Waterfall (:8090), SDR->POCSAG/DTMF, SDR->APRS, spectool, linssid, wavemon, gpredict.',
+  },
+  {
+    app: 'Bonanza Bench Deck',
+    tab: '4 · LoRa & MQTT',
+    summary: 'RingNet C50 US915 Meshtastic presets (LongFast/MedFast/ShortFast), Repeater ON/OFF, active BLE scan.',
+    highlights: 'Local Mosquitto broker (10.0.0.3:1883) subscribes to bonanza/mesh/#, logs SQLite ~/bench_mesh.db, flashes blue_caption_led on RX + ESP32-D esptool/gtkterm.',
+  },
+  {
+    app: 'Bonanza Bench Deck',
+    tab: '5 · Phone & Apps',
+    summary: 'Opt-in Handset Hook Router (OFF by default for safe mute), VoIP & DSP launchers, Host PC SSHFS mount.',
+    highlights: 'baresip SIP, multimon-ng (DTMF/POCSAG/AFSK1200), direwolf APRS, cava, audacious, /home/bonanza/host_bench SSHFS, remmina, pulseview, xournalpp, geany, zathura.',
+  },
+  {
+    app: 'Hardware Control Center',
+    tab: 'System & Perf',
+    summary: 'Live i.MX6 SoC temperature, CPU governor (ondemand/performance/powersave), VNC + noVNC (:6080) toggle.',
+    highlights: 'VNC/noVNC defaults OFF to preserve 1 GB DDR3 + 384 MiB zram0 headroom; quick reboot controls.',
+  },
+  {
+    app: 'Hardware Control Center',
+    tab: 'Display & LEDs',
+    summary: 'Safe LCD backlight slider (<= 13/19 = 160/255 thermal cap) and all 8 physical board LEDs.',
+    highlights: 'Controls keypad_backlight_led, blue/green/red_caption_led, warning_led, speaker_blue/red/green & PWM 1..3.',
+  },
+  {
+    app: 'Hardware Control Center',
+    tab: 'Audio & Safety',
+    summary: '121.5 dB SPL amplifier safety interlock: always boots muted at -20 dB safe gain.',
+    highlights: 'Explicit routing for Safe Mute, Handset, Speakerphone, Neckloop T-Coil, PSTN DAA, BT SCO + explicit unlock before full gain.',
+  },
+  {
+    app: 'Hardware Control Center',
+    tab: 'PSTN & Bench',
+    summary: 'Live DAA line sensors (hook_switch, line_in_use, dead_line, ring_detect, polarity) & timed 30 s line seize.',
+    highlights: 'Instant Release ON-HOOK, Open Bench Deck, Open User Guide, Terminal, Serial, Wi-Fi, Bluetooth & System Monitor.',
+  },
+];
+
+export const BONANZA_SOFTWARE_TIERS: BonanzaSoftwareTier[] = [
+  {
+    tier: 'Tier 1',
+    category: 'Bench Notes, Docs, Remote & Network',
+    packages: ['zathura', 'xournalpp', 'geany', 'mc', 'ncdu', 'sshfs', 'remmina', 'tigervnc-viewer', 'gtkterm', 'picocom', 'minicom', 'socat', 'linssid', 'wavemon', 'nmap', 'tshark', 'iperf3'],
+    notes: 'Touch handwriting notes, datasheet PDFs, Host PC workspace mount (/home/bonanza/host_bench), Wi-Fi channel plots & packet capture.',
+  },
+  {
+    tier: 'Tier 2–3',
+    category: 'MCU Flashers, Debuggers & Logic Analyzers',
+    packages: ['esptool', 'openocd', 'gdb-multiarch', 'avrdude', 'stm32flash', 'pulseview', 'sigrok-cli'],
+    notes: 'Connects gdb-multiarch to LPC1788 :3333, flashes ESP32/AVR/STM32, and decodes 16-ch PSoC SUMP traces in PulseView.',
+  },
+  {
+    tier: 'Tier 4',
+    category: 'RF, Spectrum, LoRa & MQTT Telemetry',
+    packages: ['mosquitto', 'mosquitto-clients', 'python3-paho-mqtt', 'spectools', 'rtl-sdr', 'aircrack-ng', 'gpredict'],
+    notes: 'Always-on 10.0.0.3:1883 MQTT broker, Wi-Spy spectool_curses/net, SDR utilities & real-time orbital satellite tracker.',
+  },
+  {
+    tier: 'Tier 5',
+    category: 'SIP Telephony, Packet Radio & Media',
+    packages: ['baresip', 'baresip-gtk', 'multimon-ng', 'direwolf', 'audacious', 'cava', 'mpv', 'yt-dlp', 'ffmpeg', 'sox'],
+    notes: 'Safe handset VoIP calling, live DTMF/POCSAG/AFSK1200 audio decoding, APRS TNC & audio spectrum visualizer.',
+  },
+];
+
+export const WIDEBAND_SDR_PRESETS: WidebandSdrPreset[] = [
+  {
+    id: 'hf_am_swl',
+    label: 'HF / SWL 40m',
+    freqMhz: '7.200',
+    mode: 'AM',
+    band: 'HF / SWL',
+    antenna: 'Port B: Powered JFET Whip (STRICTLY RX-ONLY, 500 kHz – 30 MHz)',
+    decodeHint: 'RTL-SDR Blog V4 native R828D upconverter (V3 uses Q-branch direct sampling)',
+    cliCmd: 'bonanza-sdr-client sweep --preset hf_am_swl',
+  },
+  {
+    id: 'fm_bcast',
+    label: 'FM Broadcast',
+    freqMhz: '98.100',
+    mode: 'WBFM',
+    band: 'VHF',
+    antenna: 'Port A: V-Dipole / Discone',
+    decodeHint: 'Quadrature WBFM -> 22050 Hz s16le PCM (/api/audio.raw). Unmute safely before --audio!',
+    cliCmd: 'bonanza-sdr-client listen --preset fm_bcast --audio',
+  },
+  {
+    id: 'airband_am',
+    label: 'Airband Guard',
+    freqMhz: '121.500',
+    mode: 'AM',
+    band: 'VHF',
+    antenna: 'Port A: V-Dipole (~51 cm/leg) or Discone',
+    decodeHint: 'Envelope AM demodulation for civil aviation VHF band (118–137 MHz)',
+    cliCmd: 'bonanza-sdr-client tune airband_am',
+  },
+  {
+    id: 'aprs_144',
+    label: 'APRS Packet',
+    freqMhz: '144.390',
+    mode: 'NBFM',
+    band: 'VHF',
+    antenna: 'Port A: V-Dipole (~51 cm/leg)',
+    decodeHint: 'Streams live NBFM demodulated PCM directly into direwolf AX.25/APRS TNC',
+    cliCmd: 'bonanza-sdr-client decode-aprs',
+  },
+  {
+    id: 'pocsag_152',
+    label: 'POCSAG Pager',
+    freqMhz: '152.480',
+    mode: 'NBFM',
+    band: 'VHF',
+    antenna: 'Port A: V-Dipole / Discone',
+    decodeHint: 'Pipes live /api/audio.raw into multimon-ng (POCSAG / FLEX / DTMF / AFSK1200)',
+    cliCmd: 'bonanza-sdr-client decode-pocsag',
+  },
+  {
+    id: 'noaa_wx',
+    label: 'NOAA Weather',
+    freqMhz: '162.550',
+    mode: 'NBFM',
+    band: 'VHF',
+    antenna: 'Port A: V-Dipole / Discone',
+    decodeHint: 'Continuous VHF weather broadcast — great receiver sanity check',
+    cliCmd: 'bonanza-sdr-client tune noaa_wx',
+  },
+  {
+    id: 'ism_433',
+    label: 'ISM 433 MHz',
+    freqMhz: '433.920',
+    mode: 'OOK / AM',
+    band: 'UHF',
+    antenna: 'Port A: Mini Discone or V-Dipole (~16.5 cm/leg)',
+    decodeHint: 'Weather sensors, TPMS & keyfobs (compatible with rtl_433 over rtl_tcp :1234)',
+    cliCmd: 'bonanza-sdr-client sweep --preset ism_433',
+  },
+  {
+    id: 'lora_915',
+    label: 'LoRa / Mesh US915',
+    freqMhz: '906.875',
+    mode: 'LoRa',
+    band: 'UHF',
+    antenna: 'Port A: Security-Console 850–1950 MHz Ant or Mini Discone',
+    decodeHint: 'Monitors RingNet C50 US915 Meshtastic OTA packets & local 902–928 MHz noise floor',
+    cliCmd: 'bonanza-sdr-client sweep --preset lora_915',
+  },
+  {
+    id: 'adsb_1090',
+    label: 'ADS-B Aircraft',
+    freqMhz: '1090.000',
+    mode: '1090ES',
+    band: 'L-Band',
+    antenna: 'Port A: 850–1950 MHz Ant or V-Dipole (~6.8 cm/leg)',
+    decodeHint: 'Aircraft transponder squitter band (1090 MHz) via rtl_tcp :1234',
+    cliCmd: 'bonanza-sdr-client sweep --preset adsb_1090',
+  },
+];
+
+export const PSOC_67TB_LINK_MODES: PsocLinkMethod[] = [
+  {
+    id: 'A',
+    name: 'Method A · Host PC USB -> Ethernet TCP (:5050)',
+    badge: 'Easiest & Safest Daily Setup',
+    transport: 'TCP (Host 10.0.0.1:5050)',
+    safetyLevel: 'Safest · Zero 67TB Wires',
+    bestFor: 'Full-speed binary RPC (UniProbe, DMM, AWG, LCD, IC/ROM, LCR) with zero exposed wires near the 67TB motherboard.',
+    wiring: [
+      'Plug CY8CKIT-050B J2 Micro-USB into Host PC (/dev/ttyACM0).',
+      'Run share_psoc_to_67tb.sh on Host PC (bridges /dev/ttyACM0 115200 8N1 <-> tcp://10.0.0.1:5050).',
+      'In 67TB Bench Deck -> PSoC 5LP Lab, choose TCP (Host 10.0.0.1:5050) or Auto Probe.',
+    ],
+    cliCommand: 'psoc-cli -t tcp -p 10.0.0.1:5050 info',
+  },
+  {
+    id: 'B',
+    name: 'Method B · Via LPC1788 J22 USB Host (10.0.0.2)',
+    badge: 'RF & RingNet Bench Setup',
+    transport: 'Via LPC1788 (10.0.0.2)',
+    safetyLevel: 'Bench LAN · Zero 67TB Wires',
+    bestFor: 'When CY8CKIT-050B J2 is already plugged into LPC1788 J22 alongside Wi-Spy 2.4x and RingNet C50.',
+    wiring: [
+      'Keep CY8CKIT-050B J2 plugged into LPC1788 J22 (/dev/ttyACM0 on NuttX; remove temporary J15 -> J3 SWD wires).',
+      'Verify httpd.elf -d (WEB DASH) is running on LPC1788 (launcher.elf shows WEB badge).',
+      'Select Via LPC1788 (10.0.0.2) in 67TB Bench Deck (runs through ringtool.elf over LAN).',
+    ],
+    cliCommand: 'bonanza-hw bench && curl -s "http://10.0.0.2/api/cmd?c=ringtool.elf+caps"',
+  },
+  {
+    id: 'C',
+    name: 'Method C · Standalone Direct I2C2 (/dev/i2c-1 · 0x58)',
+    badge: 'Standalone · No PC / LPC Needed',
+    transport: 'I2C2 (0x58)',
+    safetyLevel: 'Direct 3.3 V Check Required',
+    bestFor: 'Running 67TB + PSoC 5LP completely standalone while keeping P12[2..7] free for Primary SIO UniProbe.',
+    wiring: [
+      'MANDATORY: Set CY8CKIT-050B J10 (VDDD) & J11 (VDDIO) jumpers to 3.3 V (NEVER 5 V!).',
+      'Power CY8CKIT-050B separately — do NOT bridge VCC power rails to the 67TB.',
+      'PSoC VSSD <-> 67TB GND · PSoC P12[0] (SCL) <-> 67TB I2C2 SCL · PSoC P12[1] (SDA) <-> 67TB I2C2 SDA.',
+    ],
+    cliCommand: 'psoc-cli -t i2c -p 1 ping && psoc-cli -t i2c -p 1 info',
+    caution: 'NEVER use /dev/i2c-0 on 67TB — that bus drives the audio codec (0x0a) and touchscreen (0x38). Always use /dev/i2c-1 (I2C2)!',
+  },
+  {
+    id: 'D',
+    name: 'Method D · Standalone Direct UART4 (/dev/ttymxc3)',
+    badge: 'Serial Auxiliary Link',
+    transport: 'UART4 (/dev/ttymxc3)',
+    safetyLevel: 'Direct 3.3 V Check Required',
+    bestFor: 'Auxiliary 3.3 V serial console link (keeps J5 /dev/ttymxc1 free for U-Boot/Linux boot console).',
+    wiring: [
+      'MANDATORY: Verify VDDD = 3.3 V on CY8CKIT-050B J10/J11 first (never plug P7 ±12V RS-232!).',
+      'Wire GND + 3.3 V TX/RX to 67TB &uart4 (/dev/ttymxc3 on CSI0_DAT12/13).',
+      'Note: psoc5lp_coproc binary RPC listens primarily on USB CDC J2 & I2C0 0x58 — prefer Method A, B, or C for full binary RPC.',
+    ],
+    cliCommand: 'psoc-cli -t serial -p /dev/ttymxc3 ping',
+    caution: 'Keep /dev/ttymxc1 (J5) reserved for U-Boot/Linux boot console.',
+  },
+];
+
+export const ENCLOSURE_PHASES: EnclosurePhase[] = [
+  {
+    phase: 'Phase 1 · $0 On-Hand',
+    cost: '$0 Today',
+    title: 'RingNet 850–1950 MHz Antenna Mod + Single Bench Enclosure',
+    summary: 'Replace the stock copper coil on RingNet C50 SX1262 with the security-console cellular antenna and house LPC1788 + CY8CKIT-050B + RingNet + optional ESP32-D inside one clean enclosure.',
+    steps: [
+      'RingNet SX1262 Coax Mod: Desolder helical coil; keep unshielded center & braid leads <= 2–3 mm (< 5 mm max); solder center -> feed pad, braid -> bottom rim of SX1262 shield can (1–2 s dwell); strain-relieve jacket.',
+      'CY8CKIT J10/J11 = 3.3 V (pins 1–2) BEFORE wiring! Leave P0[2] and P0[4] open (SAR bypass caps).',
+      'Internal Port D (P2) Link: Pin 34 (P12[0] SCL) -> J15-9 · Pin 33 (P12[1] SDA) -> J15-10 · Pin 37/40 (GND) -> J15-1.',
+      'Internal Power Split (22 AWG): LPC1788 J23 Pin 1 (+5 V before D6) -> PSoC Port D Pin 38 (V5.0, MOSFET-protected Q1/Q3) · J23 Pin 2 -> Port D Pin 40 (GND).',
+      'External Front-Panel Port E (P1): Mount flush outside case; fit 4x 470Ω inline resistors across NO LOAD pads J23, J20, J17, J13 (routing to Port E Pins 10, 20, 30, 36) + 2x 220Ω for W4/W5.',
+      'Keep LPC1788 J22 USB-A (Wi-Spy) & PSoC J2 USB-B (Host PC) accessible outside; RingNet CN1 docks on J15-1,2,6,11 (TX <= +14 dBm, no battery).',
+    ],
+    guardrail: 'Optional ESP32-D MUST draw >= 500 mA from J23 +5 V (NEVER J15-2 3.3 V 250 mA rail). Keep 67TB J5 routed out when closing back cover.',
+  },
+  {
+    phase: 'Phase 2 · Wideband SDR',
+    cost: '~$40 Hardware',
+    title: 'True 500 kHz – 1.766 GHz SDR Hub on Host PC (10.0.0.1)',
+    summary: 'Add an RTL-SDR Blog V4 (native R828D HF upconverter) to Host PC USB feeding rf_bench_hub.py (:8090 Web Waterfall, :1234 rtl_tcp, /api/audio.raw) to 67TB Bench Deck.',
+    steps: [
+      'Software ALREADY runs today with zero sudo via pre-installed librtlsdr.so.0 + numpy + flask + paho-mqtt (auto-falls back to --demo synthetic multi-band IQ when no dongle is attached).',
+      'Port A (118 MHz – 1.7 GHz): DIY Mini Discone (400 MHz – 3.5 GHz), 850–1950 MHz cellular antenna (LoRa 915 / ADS-B 1090), or V-dipole (51 cm @ 144 MHz, 16.5 cm @ 433 MHz, 6.8 cm @ 1090 MHz).',
+      'Port B (500 kHz – 30 MHz HF): Connect powered JFET telescopic whip strictly to RX-ONLY RTL-SDR HF path.',
+      '2.4 GHz already covered on-hand by MetaGeek Wi-Spy 2.4x (spectool_net) & RingNet nRF52832 (ringtool.elf radio 24g).',
+    ],
+    guardrail: 'NEVER transmit (SX1262, Wi-Fi, ESP32) into the powered JFET whip or passively Y-split TX and SDR RX (> 30 dB isolation required). Never touch USB 04b4:5682.',
+  },
+  {
+    phase: 'Phase 3 · Optional MQTT RF Hub',
+    cost: '~$25 Expansion',
+    title: 'ESP32-D Smart Antenna Switch, Step Attenuator & Power Meter',
+    summary: 'Software-controlled antenna routing and RF overload protection managed directly over 67TB Mosquitto MQTT (10.0.0.3:1883, topic bonanza/rfhub/#).',
+    steps: [
+      'HMC241 SP4T RF Switch: CTL_A = GPIO16, CTL_B = GPIO17 (Port 0 = 50Ω dummy load/parked, Port 1 = UHF/Discone, Port 2 = HF JFET Whip RX-only, Port 3 = Aux/2.4 GHz).',
+      'PE4302 Digital Step Attenuator (0–31.5 dB): LE = GPIO18, CLK = GPIO19, DATA = GPIO21 to stop front-end overload near RingNet TX or strong FM/pagers.',
+      'AD8317 RF Log Power Detector: VOUT -> GPIO34 (ADC1_CH6) for live dBm power telemetry.',
+      'Flash rf_bench/esp32_rf_hub_sketch/esp32_rf_hub.ino onto ESP32-D to publish/subscribe on bonanza/rfhub/#.',
+    ],
+    guardrail: 'Always default HMC241 Port 0 to 50Ω termination/parked and enforce > 30 dB isolation from any TX source.',
+  },
+];
+
+export const BONANZA_SAFETY_RULES: SafetyRule[] = [
+  {
+    id: 1,
+    severity: 'Critical',
+    title: 'Power 67TB ONLY via 12 V DC Wall Adapter (J7)',
+    detail: 'Never feed 3.3 V or 5 V from any USB-UART adapter, LPC1788 J15-2, or PSoC 5LP into J5, J9, I2C2, or UART4. Connect GND + signal lines only.',
+  },
+  {
+    id: 2,
+    severity: 'Critical',
+    title: 'No Populated USB Ports on 67TB PCB (Black Part Beside S1 Is Fuse F1)',
+    detail: 'J22 (Micro-USB), J12 (microSD), and J9 (JTAG) on the 67TB PCB are unpopulated pads. Transfer files and bridge instruments over Wi-Fi or Ethernet (10.0.0.3).',
+  },
+  {
+    id: 3,
+    severity: 'Critical',
+    title: 'Respect the 121.5 dB SPL Hearing-Assistance Audio Amplifier',
+    detail: 'Always boots muted (-20 dB safe gain, Ext Spk OFF, Headphone OFF, Handset Hook Router OFF). Hold Speaker (>= 0.65 s) anytime for emergency mute; bonanza-sdr-client requires explicit --audio.',
+  },
+  {
+    id: 4,
+    severity: 'Critical',
+    title: '3.3 V Logic Ceiling (J10/J11 = 3.3 V) & No ±12 V DB9 (P7)',
+    detail: 'Before directly wiring PSoC 5LP to 67TB I2C2/UART4 or LPC1788 Port D, set CY8CKIT-050B jumpers J10 & J11 to 3.3 V (NEVER 5 V). Never connect P7 ±12 V RS-232 to 3.3 V boards.',
+  },
+  {
+    id: 5,
+    severity: 'Critical',
+    title: 'UniProbe AUTO, P0[2]/P0[4], ESP32-D Power & JFET Whip RX-Only',
+    detail: 'Never run UniProbe AUTO on the live 67TB; leave PSoC P0[2]/P0[4] open; power ESP32-D from >= 500 mA J23 +5 V (never J15-2); NEVER TX into the powered JFET whip or without a 50Ω load on SX1262.',
+  },
+];
+
+export const BONANZA_CLI_CHEATSHEET: BonanzaCliGroup[] = [
+  {
+    id: 'cli-sdr-host',
+    title: 'Start Host PC Wideband SDR Hub & PSoC TCP Bridge',
+    host: 'Host Linux PC (10.0.0.1)',
+    description: 'Zero-sudo Host PC launchers using pre-installed librtlsdr.so.0 (auto-falls back to --demo IQ) and bridging /dev/ttyACM0 -> :5050.',
+    commands: `# Start Wideband SDR Hub (:8090 Web Waterfall, :1234 rtl_tcp, optional :5050 PSoC & spectool):
+/home/bg9211014/lpc1788_workspace/rf_bench/start_rf_bench.sh --with-psoc
+
+# Or bridge Host PC PSoC USB (/dev/ttyACM0) -> tcp://10.0.0.1:5050 standalone:
+/home/bg9211014/lpc1788_workspace/psoc5lp_coproc/share_psoc_to_67tb.sh
+
+# Push staged RF/SDR client updates to CaptionCall 67TB (10.0.0.3):
+/home/bg9211014/lpc1788_workspace/rf_bench/deploy_rf_suite_to_67tb.sh`,
+  },
+  {
+    id: 'cli-sdr-67tb',
+    title: 'Wideband SDR Client & Decoders (bonanza-sdr-client)',
+    host: 'CaptionCall 67TB (10.0.0.3)',
+    description: 'Control 10.0.0.1:8090 / :1234 directly from the 67TB terminal or pipe demodulated PCM into multimon-ng and direwolf.',
+    commands: `bonanza-sdr-client status                    # Show SDR hub state, freq & rtl_tcp port
+bonanza-sdr-client presets                   # List all 9 wideband presets
+bonanza-sdr-client tune noaa_wx              # Tune hub to 162.55 MHz NBFM (or pass MHz)
+bonanza-sdr-client sweep --preset lora_915   # Print peak MHz/dBm + ASCII spectrum bar
+bonanza-sdr-client rtl-tcp-check             # Verify 10.0.0.1:1234 RTL0 IQ stream
+bonanza-sdr-client decode-pocsag             # Decode POCSAG / FLEX / DTMF / AFSK1200
+bonanza-sdr-client decode-aprs               # Decode 144.39 MHz APRS via direwolf
+bonanza-sdr-client listen --preset fm_bcast --audio   # Play ONLY after unmuting safely!`,
+  },
+  {
+    id: 'cli-bonanza-hw',
+    title: '67TB Hardware Safety, Audio, LEDs & PSTN (bonanza-hw)',
+    host: 'CaptionCall 67TB (10.0.0.3)',
+    description: 'Hardware status, safe audio routing, 8 onboard LEDs, safe backlight cap (13/19 = 160/255), PSTN DAA & bench ping.',
+    commands: `bonanza-hw status                        # Temps, CPU, MACs, LEDs, PSTN, audio, zram
+sudo bonanza-hw audio mute               # Immediately mute Speaker & Headphone amps
+sudo bonanza-hw audio handset            # Route audio to handset at safe -20 dB default
+sudo bonanza-hw led blue_caption_led 1   # Front blue Caption LED ON (0 = OFF)
+sudo bonanza-hw backlight 13 --index     # Safe max LCD brightness (160/255)
+bonanza-hw pstn status                   # Read DAA sensors (ring, polarity, line-in-use)
+sudo bonanza-hw pstn seize --timeout 10  # Timed safe seize (pstn release for ON-HOOK)
+bonanza-hw bench                         # Ping 10.0.0.1 (Host PC) & 10.0.0.2 (LPC1788)`,
+  },
+  {
+    id: 'cli-psoc-mqtt',
+    title: 'PSoC 5LP Multi-Transport CLI, SSHFS & MQTT',
+    host: 'CaptionCall 67TB (10.0.0.3)',
+    description: 'Talk to PSoC over TCP :5050 / I2C2 0x58, mount Host PC workspace on /home/bonanza/host_bench, and monitor MQTT :1883.',
+    commands: `psoc-cli -t tcp -p 10.0.0.1:5050 info    # Talk to Host PC PSoC over :5050 TCP bridge
+psoc-cli -t i2c -p 1 info                # Talk over direct 3.3 V I2C2 (/dev/i2c-1, 0x58)
+psoc-cli uniprobe-sense --bus sio        # Passive 6-wire pull-up/down & voltage sense
+psoc-cli uniprobe-auto --bus sio         # Auto-discover target protocol (NOT on live 67TB!)
+psoc-cli usb-mode sump                   # Switch USB -> PulseView SUMP (Hold SW2 1s to revert!)
+bonanza-host-mount mount                 # Mount PC lpc1788_workspace -> /home/bonanza/host_bench
+bonanza-hook-watch status                # Opt-in handset hook router (default: stopped)
+mosquitto_sub -h 10.0.0.3 -t 'bonanza/#' -v   # Watch all local Mesh & RF Hub MQTT messages`,
+  },
+];
+
 
